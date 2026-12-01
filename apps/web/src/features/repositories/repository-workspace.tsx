@@ -27,7 +27,7 @@ interface RepositoryWorkspaceProps {
   repository: RepositoryStatus;
   agentToken: string;
   section: WorkspaceSection;
-  githubDestination: IntentDestination | null;
+  githubDestination?: IntentDestination | null;
   refreshing: boolean;
   refreshError: string | null;
   onRefresh: () => void;
@@ -621,7 +621,7 @@ export function RepositoryWorkspace({
   repository,
   agentToken,
   section,
-  githubDestination,
+  githubDestination = null,
   refreshing,
   refreshError,
   onRefresh
