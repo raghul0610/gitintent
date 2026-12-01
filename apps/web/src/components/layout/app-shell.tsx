@@ -3,7 +3,7 @@ import type { RepositoryStatus } from "@gitintent/shared-contracts";
 import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository } from "../../features/repositories";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
 
 const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; description: string }> = [
   { id: "overview", label: "Overview", icon: "folder", description: "Your repository workspace at a glance." },
@@ -12,7 +12,8 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "history", label: "History", icon: "history", description: "Explore the commit graph and inspect commit diffs." },
   { id: "stashes", label: "Stashes", icon: "archive", description: "Review saved working-tree snapshots." },
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
-  { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." }
+  { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
+  { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." }
 ];
 
 function Brand() {
@@ -208,7 +209,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                   <Icon name="plus" size="sm" />
                   Connect repository
                 </Button>
-                <p className="mt-3 text-xs text-ink-muted">Phase 3 supports read-only repository inspection.</p>
+                <p className="mt-3 text-xs text-ink-muted">Connect a repository to prepare Git operations and review each execution plan.</p>
               </Surface>
             )}
           </div>
