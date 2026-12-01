@@ -81,3 +81,17 @@
 - Operations are protected by the existing loopback binding, exact Origin allowlist, pairing token and bounded JSON body.
 - Temporary-repository tests cover approval, stale plans, branch safety, commit, stage/unstage and stash behavior.
 - Network synchronization (fetch/pull/push), merge conflict resolution and GitHub-side operations remain outside this local-only phase until remote authorization and recovery semantics are designed.
+
+
+## Phase 6 acceptance
+
+- Natural-language requests are classified into navigation, operation requests, information requests, clarification requests, or unsupported requests.
+- Intent routing covers the repository lifecycle and common local Git domains, including working-tree changes, branches, history, remotes, tags, stashes, and core operations.
+- GitHub resource intents have explicit destinations for pull requests, issues, releases, and Actions without claiming that GitHub data access is implemented before Phase 8.
+- The intent output is a validated shared-contract object with a bounded confidence score, domain, destination, explanation, and optional clarification question.
+- An optional OpenAI-compatible chat-completions provider runs only in the local agent; API credentials are read from environment variables and never sent to the browser.
+- A deterministic rule-based fallback remains available when no provider is configured or the provider fails.
+- The LLM is instructed to return structured intent only. Model output is schema-checked and cannot supply shell commands, arbitrary endpoints, or executable arguments.
+- State-changing requests are identified but not executed. Phase 7 planning and approval plus Phase 5 typed handlers remain mandatory.
+- The intent endpoint is protected by the local agent's existing loopback, Origin allowlist, pairing-token, and request-size controls.
+- Tests cover local and GitHub routing, clarification, malformed/empty input, provider fallback, and the authenticated HTTP endpoint.
