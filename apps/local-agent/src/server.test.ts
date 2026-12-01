@@ -187,4 +187,33 @@ describe("local agent HTTP boundary and Git navigation", () => {
     expect(JSON.stringify(remotes)).not.toContain("secret");
     expect(JSON.stringify(remotes)).not.toContain("private");
   });
+
+  it("requires approval and executes a fresh operation plan through the authenticated API", async () => {
+    await writeFile(join(repositoryPath, "approval.txt"), "approval-gated\n");
+    const planResponse = await post("/v1/repositories/operations/plan", {
+      path: repositoryPath,
+      operation: { type: "stage-all" }
+    });
+    expect(planResponse.status).toBe(200);
+    const planPayload = await planResponse.json() as { plan: { id: string; summary: string; risk: string } };
+    expect(planPayload.plan.summary).toContain("Stage all");
+
+    const rejected = await post("/v1/repositories/operations/execute", {
+      path: repositoryPath,
+      planId: planPayload.plan.id,
+      approved: false
+    });
+    expect(rejected.status).toBe(403);
+    await expect(rejected.json()).resolves.toMatchObject({ error: { code: "APPROVAL_REQUIRED" } });
+
+    const approved = await post("/v1/repositories/operations/execute", {
+      path: repositoryPath,
+      planId: planPayload.plan.id,
+      approved: true
+    });
+    expect(approved.status).toBe(200);
+    const result = await approved.json() as { result: { repository: { counts: { staged: number } } } };
+    expect(result.result.repository.counts.staged).toBeGreaterThan(0);
+  });
+
 });
