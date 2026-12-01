@@ -1,10 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { LocalAgentHealth } from "@gitintent/shared-contracts";
-import { discoverRepository, getGitVersion, GitIntegrationError, inspectRepositoryStatus } from "./git.js";
+import { discoverRepository, getGitVersion, GitIntegrationError, inspectRepositoryStatus, listRepositoryBranches, listRepositoryCommits, getRepositoryDiff, listRepositoryStashes, listRepositoryRemotes, listRepositoryTags } from "./git.js";
 import { isAllowedOrigin, isLoopbackHost, isValidPairingToken } from "./security.js";
 
 const AGENT_VERSION = "0.1.0";
-const MAX_BODY_BYTES = 16 * 1024;
+const MAX_BODY_BYTES = 16 * 1024;\nconst REPOSITORY_ENDPOINTS = ["/v1/repositories/discover", "/v1/repositories/status", "/v1/repositories/branches", "/v1/repositories/commits", "/v1/repositories/diff", "/v1/repositories/stashes", "/v1/repositories/remotes", "/v1/repositories/tags"];
 
 interface LocalAgentOptions {
   token: string;
@@ -93,7 +93,7 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
         return;
       }
 
-      if (request.method !== "POST" || !["/v1/repositories/discover", "/v1/repositories/status"].includes(pathname)) {
+      if (request.method !== "POST" || !REPOSITORY_ENDPOINTS.includes(pathname)) {
         sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Endpoint not found." } });
         return;
       }
@@ -114,10 +114,44 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
         return;
       }
 
-      const repository = pathname.endsWith("/discover")
-        ? await discoverRepository(body.path)
-        : await inspectRepositoryStatus(body.path);
-      sendJson(response, 200, { repository });
+      if (pathname === "/v1/repositories/discover") {
+        sendJson(response, 200, { repository: await discoverRepository(body.path) });
+        return;
+      }
+      if (pathname === "/v1/repositories/status") {
+        sendJson(response, 200, { repository: await inspectRepositoryStatus(body.path) });
+        return;
+      }
+      if (pathname === "/v1/repositories/branches") {
+        sendJson(response, 200, { branches: await listRepositoryBranches(body.path) });
+        return;
+      }
+      if (pathname === "/v1/repositories/commits") {
+        const limit = body.limit === undefined ? 50 : body.limit;
+        if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+          throw new GitIntegrationError("INVALID_COMMIT_LIMIT", "Commit history limit must be an integer between 1 and 100.", 400);
+        }
+        sendJson(response, 200, { commits: await listRepositoryCommits(body.path, limit) });
+        return;
+      }
+      if (pathname === "/v1/repositories/diff") {
+        sendJson(response, 200, {
+          diff: await getRepositoryDiff(body.path, body.filePath, body.scope)
+        });
+        return;
+      }
+      if (pathname === "/v1/repositories/stashes") {
+        sendJson(response, 200, { stashes: await listRepositoryStashes(body.path) });
+        return;
+      }
+      if (pathname === "/v1/repositories/remotes") {
+        sendJson(response, 200, { remotes: await listRepositoryRemotes(body.path) });
+        return;
+      }
+      if (pathname === "/v1/repositories/tags") {
+        sendJson(response, 200, { tags: await listRepositoryTags(body.path) });
+        return;
+      }
     } catch (error) {
       if (error instanceof GitIntegrationError) {
         sendJson(response, error.statusCode, { error: { code: error.code, message: error.message } });
