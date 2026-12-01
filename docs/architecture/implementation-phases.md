@@ -41,6 +41,20 @@
 - Shell interaction and rendering are covered by component tests.
 
 
+
+## Phase 4 acceptance
+
+- Branch navigation lists local and remote refs, current branch, commit, upstream and ahead/behind metadata.
+- Commit history returns bounded results with parent relationships, author, timestamp, subject and ref decorations for graph rendering.
+- Changes view supports selected-file unstaged and staged diffs; history supports selected-commit diffs.
+- Stash entries, remotes and tags are discoverable through dedicated workspace sections.
+- Remote URL credentials and query strings are redacted before remote metadata reaches the browser.
+- Diff requests validate repository-relative paths, use literal Git pathspecs and accept only validated commit hashes.
+- All new endpoints require the existing local-agent pairing token and exact Origin allowlist.
+- No Git state-changing operations are introduced in this phase.
+- Tests cover temporary Git repositories, branch classification, commit parent relationships, diff path validation, stash/tag/remotes discovery, and remote credential redaction.
+- GitHub Actions runs type checking, tests and production builds for both applications on every pull request.
+
 ## Phase 3 acceptance
 
 - A separate local companion process binds only to loopback and reports Git availability.
