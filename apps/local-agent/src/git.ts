@@ -50,7 +50,7 @@ function runGit(args: string[], cwd?: string): Promise<GitCommandResult> {
             reject(new GitIntegrationError("GIT_NOT_INSTALLED", "Git was not found on this computer. Install Git and restart the local agent.", 503));
             return;
           }
-          if ((error as NodeJS.ErrnoException).killed) {
+          if ("killed" in error && error.killed) {
             reject(new GitIntegrationError("GIT_COMMAND_TIMEOUT", "Git did not respond within the allowed time.", 504));
             return;
           }
