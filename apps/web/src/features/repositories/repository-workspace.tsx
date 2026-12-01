@@ -20,7 +20,7 @@ import {
   fetchRepositoryTags
 } from "./local-agent-client";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "pull-requests";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "pull-requests" | "issues" | "releases" | "actions";
 
 interface RepositoryWorkspaceProps {
   repository: RepositoryStatus;
@@ -640,6 +640,18 @@ export function RepositoryWorkspace({
           GitIntent has routed you to the GitHub pull-request workspace. Listing, reviewing, creating and merging pull requests require GitHub authorization and the Phase 8 integration.
         </p>
         <p className="mt-3 text-xs text-ink-muted">No GitHub data has been requested and no remote action has been performed.</p>
+      </Surface>
+    );
+  }
+  if (section === "issues" || section === "releases" || section === "actions") {
+    const title = section === "issues" ? "Issues" : section === "releases" ? "Releases" : "GitHub Actions";
+    return (
+      <Surface className="p-5 sm:p-6">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-secondary">
+          GitIntent has routed you to the {title.toLowerCase()} workspace. GitHub authorization and resource integration are scheduled for Phase 8.
+        </p>
+        <p className="mt-3 text-xs text-ink-muted">This is a navigation destination only; no GitHub data was requested and no remote action was performed.</p>
       </Surface>
     );
   }
