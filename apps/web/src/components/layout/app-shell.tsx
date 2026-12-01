@@ -1,0 +1,213 @@
+import { useState } from "react";
+import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
+
+type WorkspaceSection = "overview" | "changes" | "branches" | "history";
+
+const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; description: string }> = [
+  { id: "overview", label: "Overview", icon: "folder", description: "Your repository workspace at a glance." },
+  { id: "changes", label: "Changes", icon: "fileDiff", description: "Review modified, staged, and untracked files." },
+  { id: "branches", label: "Branches", icon: "branch", description: "Inspect local and remote branch context." },
+  { id: "history", label: "History", icon: "history", description: "Explore commits and repository activity." }
+];
+
+function Brand() {
+  return (
+    <a href="/" className="flex min-w-0 items-center gap-3" aria-label="GitIntent workspace home">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-hover text-accent">
+        <Icon name="branch" size="lg" />
+      </span>
+      <span className="truncate font-display text-xl font-bold tracking-tight text-ink">GitIntent</span>
+    </a>
+  );
+}
+
+interface AppShellProps {
+  initialSection?: WorkspaceSection;
+}
+
+export function AppShell({ initialSection = "overview" }: AppShellProps) {
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>(initialSection);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(true);
+  const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
+
+  return (
+    <div className="flex h-screen min-h-[560px] min-w-[320px] flex-col overflow-hidden bg-canvas text-ink">
+      <header className="z-20 flex h-16 shrink-0 items-center justify-between border-b border-line bg-surface/90 px-4 backdrop-blur sm:px-6">
+        <div className="flex min-w-0 items-center gap-4">
+          <IconButton
+            icon="more"
+            label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
+            size="sm"
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          />
+          <Brand />
+          <span className="hidden h-6 w-px bg-line md:block" />
+          <div className="hidden min-w-0 items-center gap-2 text-xs text-ink-muted md:flex">
+            <span>Workspace</span>
+            <Icon name="chevronRight" size="sm" />
+            <span className="truncate text-ink-secondary">{activeItem.label}</span>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <Badge tone="neutral" className="hidden sm:inline-flex">
+            <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-warning" />
+            No repository
+          </Badge>
+          <Button size="sm" disabled title="Repository connection is implemented in Phase 3">
+            <Icon name="plus" size="sm" />
+            <span className="hidden sm:inline">Connect repository</span>
+            <span className="sm:hidden">Connect</span>
+          </Button>
+          <IconButton
+            icon="assistant"
+            label={assistantOpen ? "Hide intent assistant" : "Show intent assistant"}
+            size="sm"
+            aria-pressed={assistantOpen}
+            onClick={() => setAssistantOpen((open) => !open)}
+          />
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside
+          aria-label="Workspace navigation"
+          className={`hidden shrink-0 border-r border-line bg-surface/50 transition-[width] duration-200 sm:flex sm:flex-col ${sidebarCollapsed ? "w-[4.25rem]" : "w-60"}`}
+        >
+          <div className="flex items-center justify-between px-4 pb-3 pt-5">
+            {!sidebarCollapsed ? (
+              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted">Workspace</span>
+            ) : null}
+            {!sidebarCollapsed ? <Badge>Local</Badge> : <Icon name="folder" className="mx-auto text-ink-muted" />}
+          </div>
+
+          <nav className="grid gap-1 px-2" aria-label="Workspace sections">
+            {navigation.map((item) => {
+              const selected = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={selected ? "page" : undefined}
+                  title={sidebarCollapsed ? item.label : undefined}
+                  onClick={() => setActiveSection(item.id)}
+                  className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${selected ? "bg-accent/10 font-medium text-accent" : "text-ink-secondary hover:bg-surface-hover hover:text-ink"} ${sidebarCollapsed ? "justify-center px-0" : ""}`}
+                >
+                  <Icon name={item.icon} />
+                  {!sidebarCollapsed ? <span>{item.label}</span> : null}
+                </button>
+              );
+            })}
+          </nav>
+
+          {!sidebarCollapsed ? (
+            <div className="mt-auto border-t border-line p-3">
+              <div className="rounded-lg bg-surface p-3">
+                <div className="flex items-center gap-2 text-xs font-medium text-ink-secondary">
+                  <Icon name="shield" size="sm" />
+                  Approval-first
+                </div>
+                <p className="mt-2 text-xs leading-5 text-ink-muted">
+                  GitIntent will ask before executing repository changes.
+                </p>
+              </div>
+            </div>
+          ) : null}
+        </aside>
+
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col p-4 sm:p-6 lg:p-8">
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">Git workspace</p>
+                <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{activeItem.label}</h1>
+                <p className="mt-2 text-sm text-ink-secondary">{activeItem.description}</p>
+              </div>
+              <Badge tone="warning">Waiting for repository</Badge>
+            </div>
+
+            <Surface className="flex flex-1 flex-col items-center justify-center px-5 py-12 text-center sm:px-10">
+              <span className="mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
+                <Icon name="folder" size="lg" />
+              </span>
+              <h2 className="font-display text-xl font-semibold">Connect a repository to get started</h2>
+              <p className="mt-3 max-w-md text-sm leading-6 text-ink-secondary">
+                Your working tree, branches, commits, and changes will appear here after a local repository is connected.
+              </p>
+              <Button className="mt-6" disabled title="Repository discovery and connection arrive in Phase 3">
+                <Icon name="plus" size="sm" />
+                Connect repository
+              </Button>
+              <p className="mt-3 text-xs text-ink-muted">Repository discovery is the next implementation phase.</p>
+            </Surface>
+
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {[
+                { title: "Working tree", detail: "File status and diffs", icon: "fileDiff" as const },
+                { title: "Branches", detail: "Local and remote refs", icon: "branch" as const },
+                { title: "Commit history", detail: "Commits and graph", icon: "history" as const }
+              ].map((item) => (
+                <Surface key={item.title} className="flex items-center gap-3 p-4 opacity-70">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-hover text-ink-muted">
+                    <Icon name={item.icon} />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-medium">{item.title}</h3>
+                    <p className="mt-1 text-xs text-ink-muted">{item.detail}</p>
+                  </div>
+                  <Badge className="ml-auto shrink-0">Pending</Badge>
+                </Surface>
+              ))}
+            </div>
+          </div>
+        </main>
+
+        {assistantOpen ? (
+          <aside aria-label="Intent assistant" className="hidden w-[19rem] shrink-0 flex-col border-l border-line bg-surface/50 xl:flex">
+            <div className="flex h-14 items-center justify-between border-b border-line px-4">
+              <div className="flex items-center gap-2">
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent/10 text-accent">
+                  <Icon name="assistant" size="sm" />
+                </span>
+                <h2 className="text-sm font-semibold">Intent assistant</h2>
+              </div>
+              <Badge tone="neutral">Preview</Badge>
+            </div>
+            <div className="flex flex-1 flex-col p-4">
+              <div className="rounded-xl border border-line bg-surface p-3">
+                <p className="text-sm font-medium">Start with an outcome</p>
+                <p className="mt-2 text-xs leading-5 text-ink-secondary">
+                  Describe what you want to accomplish with Git. GitIntent will inspect repository context before proposing any operation.
+                </p>
+              </div>
+              <div className="mt-auto">
+                <label htmlFor="intent-input" className="mb-2 block text-xs font-medium text-ink-secondary">Your intent</label>
+                <textarea
+                  id="intent-input"
+                  disabled
+                  rows={4}
+                  placeholder="Connect a repository before describing an intent..."
+                  className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink-muted placeholder:text-ink-muted disabled:cursor-not-allowed disabled:opacity-70"
+                />
+                <Button className="mt-2 w-full" disabled>
+                  <Icon name="sparkles" size="sm" />
+                  Generate plan
+                </Button>
+                <p className="mt-2 text-center text-[11px] text-ink-muted">Intent planning will be enabled after repository integration.</p>
+              </div>
+            </div>
+          </aside>
+        ) : null}
+      </div>
+
+      <footer className="flex h-8 shrink-0 items-center justify-between border-t border-line bg-surface/80 px-4 text-[10px] text-ink-muted sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-warning" /> Offline</span>
+          <span className="hidden sm:inline">No repository selected</span>
+        </div>
+        <span className="font-mono">GITINTENT · 0.1.0</span>
+      </footer>
+    </div>
+  );
+}
