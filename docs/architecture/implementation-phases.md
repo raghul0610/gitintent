@@ -51,4 +51,4 @@
 - Repository discovery and status inspection are read-only. No file contents are read or uploaded, and no Git write operations are exposed.
 - The web application can connect, display repository context, list working-tree changes, and refresh status.
 - Unit tests cover Git porcelain parsing, origin/host/token validation, and the browser API client.
-- GitHub Actions runs type checking, tests, and production builds for both the web app and local agent.
+- GitHub Actions runs type checking, tests, and production builds for both the web app and local agent on every pull request, including stacked feature branches.
