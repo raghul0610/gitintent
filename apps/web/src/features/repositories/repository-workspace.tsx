@@ -302,7 +302,7 @@ function HistoryView({ path, token }: { path: string; token: string }) {
         {error ? <p role="alert" className="py-3 text-xs text-danger">{error}</p> : null}
         {!loading && commits.length === 0 ? <p className="py-8 text-center text-sm text-ink-muted">No commits found in this repository.</p> : null}
         <div className="relative">
-          {commits.map((commit, index) => (
+          {commits.map((commit) => (
             <button
               key={commit.hash}
               type="button"
