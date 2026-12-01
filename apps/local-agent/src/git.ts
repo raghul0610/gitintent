@@ -70,7 +70,7 @@ export function parsePorcelainStatus(output: string): {
   ahead: number;
   behind: number;
 } {
-  const lines = output.replace(/\\r/g, "").split("\\n").filter(Boolean);
+  const lines = output.replace(/\r/g, "").split("\n").filter(Boolean);
   const branchLine = lines[0]?.startsWith("##") ? lines.shift() ?? "" : "";
   const changes = lines.map((line): RepositoryChange => {
     const indexStatus = line[0] ?? " ";
@@ -93,8 +93,8 @@ export function parsePorcelainStatus(output: string): {
     };
   });
 
-  const ahead = Number(branchLine.match(/\\bahead (\\d+)/)?.[1] ?? 0);
-  const behind = Number(branchLine.match(/\\bbehind (\\d+)/)?.[1] ?? 0);
+  const ahead = Number(branchLine.match(/\bahead (\d+)/)?.[1] ?? 0);
+  const behind = Number(branchLine.match(/\bbehind (\d+)/)?.[1] ?? 0);
   return { branchLine, changes, ahead, behind };
 }
 
@@ -110,7 +110,7 @@ function buildCounts(changes: RepositoryChange[]) {
 
 async function resolveRepositoryRoot(requestedPath: string): Promise<string> {
   const normalizedPath = requestedPath.trim();
-  if (!normalizedPath || normalizedPath.length > 4096 || normalizedPath.includes("\\0")) {
+  if (!normalizedPath || normalizedPath.length > 4096 || normalizedPath.includes("\0")) {
     throw new GitIntegrationError("INVALID_REPOSITORY_PATH", "Enter a valid absolute folder path.", 400);
   }
 
@@ -118,7 +118,7 @@ async function resolveRepositoryRoot(requestedPath: string): Promise<string> {
   try {
     canonicalPath = await realpath(normalizedPath);
   } catch {
-    throw new GitIntegrationError("PATH_NOT_FOUND", "The selected folder does not exist or cannot be be accessed.", 400);
+    throw new GitIntegrationError("PATH_NOT_FOUND", "The selected folder does not exist or cannot be accessed.", 400);
   }
 
   const details = await stat(canonicalPath);
