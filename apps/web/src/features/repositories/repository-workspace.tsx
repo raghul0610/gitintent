@@ -6,6 +6,7 @@ import type {
   GitRemote,
   GitStash,
   GitTag,
+  IntentDestination,
   RepositoryChange,
   RepositoryStatus
 } from "@gitintent/shared-contracts";
@@ -20,12 +21,13 @@ import {
   fetchRepositoryTags
 } from "./local-agent-client";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "pull-requests" | "issues" | "releases" | "actions";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "github";
 
 interface RepositoryWorkspaceProps {
   repository: RepositoryStatus;
   agentToken: string;
   section: WorkspaceSection;
+  githubDestination: IntentDestination | null;
   refreshing: boolean;
   refreshError: string | null;
   onRefresh: () => void;
@@ -619,10 +621,27 @@ export function RepositoryWorkspace({
   repository,
   agentToken,
   section,
+  githubDestination,
   refreshing,
   refreshError,
   onRefresh
 }: RepositoryWorkspaceProps) {
+  const githubAreas: Array<{ id: IntentDestination; label: string }> = [
+    { id: "pull-requests", label: "Pull requests" },
+    { id: "issues", label: "Issues" },
+    { id: "releases", label: "Releases" },
+    { id: "actions", label: "Actions" }
+  ];
+  const [activeGitHubArea, setActiveGitHubArea] = useState<IntentDestination>(
+    githubDestination && githubAreas.some((area) => area.id === githubDestination) ? githubDestination : "pull-requests"
+  );
+
+  useEffect(() => {
+    if (githubDestination && githubAreas.some((area) => area.id === githubDestination)) {
+      setActiveGitHubArea(githubDestination);
+    }
+  }, [githubDestination]);
+
   if (section === "changes") {
     return <ChangesView repository={repository} token={agentToken} refreshing={refreshing} refreshError={refreshError} onRefresh={onRefresh} />;
   }
@@ -632,24 +651,26 @@ export function RepositoryWorkspace({
   if (section === "remotes") return <RemotesView path={repository.path} token={agentToken} />;
   if (section === "tags") return <TagsView path={repository.path} token={agentToken} />;
   if (section === "operations") return <OperationsView path={repository.path} token={agentToken} onRefresh={onRefresh} />;
-  if (section === "pull-requests") {
+  if (section === "github") {
+    const activeArea = githubAreas.find((area) => area.id === activeGitHubArea) ?? githubAreas[0];
     return (
       <Surface className="p-5 sm:p-6">
-        <h2 className="text-sm font-semibold">Pull requests</h2>
+        <div className="flex flex-wrap gap-2 border-b border-line pb-4">
+          {githubAreas.map((area) => (
+            <button
+              key={area.id}
+              type="button"
+              aria-pressed={activeGitHubArea === area.id}
+              onClick={() => setActiveGitHubArea(area.id)}
+              className={"rounded-lg px-3 py-2 text-xs font-medium transition-colors " + (activeGitHubArea === area.id ? "bg-accent/10 text-accent" : "text-ink-secondary hover:bg-surface-hover")}
+            >
+              {area.label}
+            </button>
+          ))}
+        </div>
+        <h2 className="mt-5 text-sm font-semibold">{activeArea.label}</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-secondary">
-          GitIntent has routed you to the GitHub pull-request workspace. Listing, reviewing, creating and merging pull requests require GitHub authorization and the Phase 8 integration.
-        </p>
-        <p className="mt-3 text-xs text-ink-muted">No GitHub data has been requested and no remote action has been performed.</p>
-      </Surface>
-    );
-  }
-  if (section === "issues" || section === "releases" || section === "actions") {
-    const title = section === "issues" ? "Issues" : section === "releases" ? "Releases" : "GitHub Actions";
-    return (
-      <Surface className="p-5 sm:p-6">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-secondary">
-          GitIntent has routed you to the {title.toLowerCase()} workspace. GitHub authorization and resource integration are scheduled for Phase 8.
+          GitIntent has routed you to the GitHub {activeArea.label.toLowerCase()} workspace. GitHub authorization and resource integration are scheduled for Phase 8.
         </p>
         <p className="mt-3 text-xs text-ink-muted">This is a navigation destination only; no GitHub data was requested and no remote action was performed.</p>
       </Surface>
