@@ -10,7 +10,7 @@ describe("parsePorcelainStatus", () => {
       "?? notes.txt",
       " D removed.ts",
       "UU conflict.ts"
-    ].join("\\n"));
+    ].join("\n"));
 
     expect(parsed.branchLine).toContain("main");
     expect(parsed.ahead).toBe(2);
