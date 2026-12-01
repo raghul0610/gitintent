@@ -11,6 +11,16 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it("defaults to a non-submit button", () => {
+    render(<Button>Action</Button>);
+    expect(screen.getByRole("button", { name: "Action" })).toHaveAttribute("type", "button");
+  });
+
+  it("preserves an explicit submit type", () => {
+    render(<Button type="submit">Save</Button>);
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("type", "submit");
+  });
+
   it("prevents interaction while loading", () => {
     render(<Button loading>Saving</Button>);
     expect(screen.getByRole("button", { name: "Saving" })).toBeDisabled();
