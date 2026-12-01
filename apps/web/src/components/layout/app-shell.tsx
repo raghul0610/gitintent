@@ -13,7 +13,11 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "stashes", label: "Stashes", icon: "archive", description: "Review saved working-tree snapshots." },
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
   { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
-  { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },\n  { id: "pull-requests", label: "Pull requests", icon: "gitPullRequest", description: "Navigate GitHub pull-request workflows. GitHub authorization is introduced in Phase 8." },\n  { id: "issues", label: "Issues", icon: "circleDot", description: "Navigate GitHub issue workflows. GitHub authorization is introduced in Phase 8." },\n  { id: "releases", label: "Releases", icon: "tag", description: "Navigate GitHub release workflows. GitHub authorization is introduced in Phase 8." },\n  { id: "actions", label: "Actions", icon: "workflow", description: "Navigate GitHub Actions workflows. GitHub authorization is introduced in Phase 8." }
+  { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },
+  { id: "pull-requests", label: "Pull requests", icon: "gitPullRequest", description: "Navigate GitHub pull-request workflows. GitHub authorization is introduced in Phase 8." },
+  { id: "issues", label: "Issues", icon: "circleDot", description: "Navigate GitHub issue workflows. GitHub authorization is introduced in Phase 8." },
+  { id: "releases", label: "Releases", icon: "tag", description: "Navigate GitHub release workflows. GitHub authorization is introduced in Phase 8." },
+  { id: "actions", label: "Actions", icon: "workflow", description: "Navigate GitHub Actions workflows. GitHub authorization is introduced in Phase 8." }
 ];
 
 function Brand() {
@@ -40,7 +44,11 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [agentToken, setAgentToken] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState<string | null>(null);\n  const [intentText, setIntentText] = useState("");\n  const [intentLoading, setIntentLoading] = useState(false);\n  const [intentResult, setIntentResult] = useState<InterpretedIntent | null>(null);\n  const [intentError, setIntentError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [intentText, setIntentText] = useState("");
+  const [intentLoading, setIntentLoading] = useState(false);
+  const [intentResult, setIntentResult] = useState<InterpretedIntent | null>(null);
+  const [intentError, setIntentError] = useState<string | null>(null);
   const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
 
   async function handleInterpretIntent() {
