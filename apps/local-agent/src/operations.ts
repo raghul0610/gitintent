@@ -129,14 +129,14 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
       if (!(await branchExists(operation.name, cwd))) throw new GitIntegrationError("BRANCH_NOT_FOUND", "That local branch does not exist.", 404);
       if (snapshot.branch === operation.name) throw new GitIntegrationError("BRANCH_ALREADY_CURRENT", "That branch is already checked out.", 409);
       requireClean(snapshot, "switching branches");
-      const branchHash = (await runGit(["rev-parse", "--verify", "refs/heads/" + operation.name], cwd)).stdout.trim();
-      return { summary: "Switch to local branch " + operation.name, risk: "medium", warnings: ["The working tree must remain clean until execution."], branchHash };
+      const switchBranchHash = (await runGit(["rev-parse", "--verify", "refs/heads/" + operation.name], cwd)).stdout.trim();
+      return { summary: "Switch to local branch " + operation.name, risk: "medium", warnings: ["The working tree must remain clean until execution."], branchHash: switchBranchHash };
     case "branch-delete":
       await runGit(["check-ref-format", "--branch", operation.name], cwd);
       if (!(await branchExists(operation.name, cwd))) throw new GitIntegrationError("BRANCH_NOT_FOUND", "That local branch does not exist.", 404);
       if (snapshot.branch === operation.name) throw new GitIntegrationError("CANNOT_DELETE_CURRENT_BRANCH", "Switch to another branch before deleting the current branch.", 409);
-      const branchHash = (await runGit(["rev-parse", "--verify", "refs/heads/" + operation.name], cwd)).stdout.trim();
-      return { summary: "Delete local branch " + operation.name, risk: "high", warnings: ["Git refuses deletion when the branch contains unmerged commits. Force-delete is not available."], branchHash };
+      const deleteBranchHash = (await runGit(["rev-parse", "--verify", "refs/heads/" + operation.name], cwd)).stdout.trim();
+      return { summary: "Delete local branch " + operation.name, risk: "high", warnings: ["Git refuses deletion when the branch contains unmerged commits. Force-delete is not available."], branchHash: deleteBranchHash };
     case "stash-save":
       if (status.counts.conflicted) throw new GitIntegrationError("UNRESOLVED_CONFLICTS", "Resolve merge conflicts before stashing changes.", 409);
       if (!status.changes.length) throw new GitIntegrationError("NO_CHANGES_TO_STASH", "There are no working-tree changes to stash.", 409);
