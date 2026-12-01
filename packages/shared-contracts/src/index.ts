@@ -95,6 +95,34 @@ export interface GitTag {
   subject: string;
 }
 
+export type GitOperation =
+  | { type: "stage-all" }
+  | { type: "unstage-all" }
+  | { type: "commit"; message: string }
+  | { type: "branch-create"; name: string; base?: string }
+  | { type: "branch-switch"; name: string }
+  | { type: "branch-delete"; name: string }
+  | { type: "stash-save"; message: string }
+  | { type: "stash-apply"; selector: string }
+  | { type: "stash-pop"; selector: string }
+  | { type: "stash-drop"; selector: string };
+
+export interface GitOperationPlan {
+  id: string;
+  operation: GitOperation;
+  summary: string;
+  risk: "low" | "medium" | "high";
+  warnings: string[];
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface GitOperationResult {
+  planId: string;
+  summary: string;
+  repository: RepositoryStatus;
+}
+
 export interface GitDiff {
   path: string | null;
   scope: "working" | "staged" | "commit";
