@@ -45,4 +45,12 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show intent assistant" }));
     expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
   });
+
+  it("exposes the approval-gated operations workspace", () => {
+    render(<AppShell />);
+    fireEvent.click(screen.getByRole("button", { name: "Operations" }));
+    expect(screen.getByRole("heading", { name: "Operations", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("Prepare, review, and approve core Git operations.")).toBeInTheDocument();
+  });
+
 });
