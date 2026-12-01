@@ -15,7 +15,7 @@ describe("local agent HTTP boundary and Git navigation", () => {
   let repositoryPath: string;
 
   async function post(endpoint: string, body: Record<string, unknown>, token = pairingToken) {
-    return fetch(\`${baseUrl}${endpoint}\`, {
+    return fetch(baseUrl + endpoint, {
       method: "POST",
       headers: {
         Origin: allowedOrigin,
@@ -52,7 +52,7 @@ describe("local agent HTTP boundary and Git navigation", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Expected a TCP server address.");
-    baseUrl = \`http://127.0.0.1:${address.port}\`;
+    baseUrl = "http://127.0.0.1:" + address.port;
   });
 
   afterEach(async () => {
@@ -63,7 +63,7 @@ describe("local agent HTTP boundary and Git navigation", () => {
   });
 
   it("rejects requests from an unapproved browser origin", async () => {
-    const response = await fetch(\`${baseUrl}/v1/health\`, {
+    const response = await fetch(baseUrl + "/v1/health", {
       headers: { Origin: "https://untrusted.example" }
     });
     expect(response.status).toBe(403);
@@ -81,7 +81,7 @@ describe("local agent HTTP boundary and Git navigation", () => {
   });
 
   it("answers a preflight only for an allowlisted origin", async () => {
-    const response = await fetch(\`${baseUrl}/v1/repositories/branches\`, {
+    const response = await fetch(baseUrl + "/v1/repositories/branches", {
       method: "OPTIONS",
       headers: {
         Origin: allowedOrigin,
