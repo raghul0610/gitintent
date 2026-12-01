@@ -1,9 +1,9 @@
 import { useState } from "react";
-import type { RepositoryStatus } from "@gitintent/shared-contracts";
-import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository } from "../../features/repositories";
+import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
+import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository, interpretRepositoryIntent } from "../../features/repositories";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "pull-requests";
 
 const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; description: string }> = [
   { id: "overview", label: "Overview", icon: "folder", description: "Your repository workspace at a glance." },
@@ -13,7 +13,7 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "stashes", label: "Stashes", icon: "archive", description: "Review saved working-tree snapshots." },
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
   { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
-  { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." }
+  { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },\n  { id: "pull-requests", label: "Pull requests", icon: "gitPullRequest", description: "Navigate GitHub pull-request workflows. GitHub authorization is introduced in Phase 8." }
 ];
 
 function Brand() {
@@ -40,8 +40,25 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [agentToken, setAgentToken] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);\n  const [intentText, setIntentText] = useState("");\n  const [intentLoading, setIntentLoading] = useState(false);\n  const [intentResult, setIntentResult] = useState<InterpretedIntent | null>(null);\n  const [intentError, setIntentError] = useState<string | null>(null);
   const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
+
+  async function handleInterpretIntent() {
+    const requestText = intentText.trim();
+    if (!requestText || intentLoading) return;
+    setIntentLoading(true);
+    setIntentError(null);
+    setIntentResult(null);
+    try {
+      const interpreted = await interpretRepositoryIntent(requestText, agentToken ?? "");
+      setIntentResult(interpreted);
+      if (interpreted.destination) setActiveSection(interpreted.destination);
+    } catch (error) {
+      setIntentError(error instanceof Error ? error.message : "Intent interpretation failed.");
+    } finally {
+      setIntentLoading(false);
+    }
+  }
 
   async function handleRefreshRepository() {
     if (!repository || !agentToken) return;
@@ -232,15 +249,29 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                 <label htmlFor="intent-input" className="mb-2 block text-xs font-medium text-ink-secondary">Your intent</label>
                 <textarea
                   id="intent-input"
-                  disabled
                   rows={4}
-                  placeholder="Intent understanding is being implemented in Phase 6..."
-                  className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink-muted placeholder:text-ink-muted disabled:cursor-not-allowed disabled:opacity-70"
+                  value={intentText}
+                  onChange={(event) => setIntentText(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) void handleInterpretIntent(); }}
+                  maxLength={4000}
+                  placeholder="e.g. Show my open pull requests, explain why this branch is behind, or create a feature branch..."
+                  className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
                 />
-                <Button className="mt-2 w-full" disabled>
-                  Generate plan
+                <Button className="mt-2 w-full" onClick={() => void handleInterpretIntent()} loading={intentLoading} disabled={!intentText.trim()}>
+                  Understand intent
                 </Button>
-                <p className="mt-2 text-center text-[11px] text-ink-muted">Structured intent understanding and plan generation are part of Phase 6.</p>
+                {intentError ? <p role="alert" className="mt-2 text-xs text-danger">{intentError}</p> : null}
+                {intentResult ? (
+                  <div className="mt-3 rounded-lg border border-line bg-surface p-3" aria-live="polite">
+                    <p className="text-xs font-semibold text-ink">{intentResult.capability.replace(/-/g, " ")}</p>
+                    <p className="mt-1 text-xs leading-5 text-ink-secondary">{intentResult.explanation}</p>
+                    {intentResult.clarificationQuestion ? <p className="mt-2 text-xs text-accent">{intentResult.clarificationQuestion}</p> : null}
+                    {intentResult.domain === "github" ? <p className="mt-2 text-[11px] text-ink-muted">GitHub data and actions require Phase 8 authorization and integration.</p> : null}
+                    {intentResult.kind === "operation-request" ? <p className="mt-2 text-[11px] text-ink-muted">Intent identified. Operation planning and approval are handled by the next phase; nothing was executed.</p> : null}
+                    <p className="mt-2 text-[10px] text-ink-muted">Confidence: {Math.round(intentResult.confidence * 100)}% · {intentResult.provider}</p>
+                  </div>
+                ) : null}
+                <p className="mt-2 text-center text-[11px] text-ink-muted">Press Ctrl+Enter to interpret. No Git command is executed by intent understanding.</p>
               </div>
             </div>
           </aside>
