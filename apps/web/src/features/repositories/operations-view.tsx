@@ -118,7 +118,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
                 <Icon name="plus" size="sm" /> Stage all
               </Button>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void requestPlan({ type: "unstage-all" })}>
-                <Icon name="minus" size="sm" /> Unstage all
+                <Icon name="undo" size="sm" /> Unstage all
               </Button>
             </div>
             <label htmlFor="gitintent-commit-message" className="mt-4 block text-xs font-medium text-ink-secondary">Commit message</label>
