@@ -224,6 +224,13 @@ export async function executeRepositoryOperation(path: string, planId: unknown, 
     pendingPlans.delete(planId);
     throw new GitIntegrationError("REPOSITORY_STATE_CHANGED", "The repository changed after this plan was created. Refresh and review a new plan.", 409);
   }
+  if (stored.operation.type.startsWith("stash-") && stored.operation.type !== "stash-save") {
+    const currentStashHash = await getStashHash(stored.operation.selector, current.path);
+    if (currentStashHash !== stored.stashHash) {
+      pendingPlans.delete(planId);
+      throw new GitIntegrationError("STASH_CHANGED", "The selected stash entry changed position or content. Refresh and review a new plan.", 409);
+    }
+  }
   if (executingRepositories.has(current.path)) throw new GitIntegrationError("OPERATION_IN_PROGRESS", "Another GitIntent operation is already running for this repository.", 409);
   pendingPlans.delete(planId);
   executingRepositories.add(current.path);
