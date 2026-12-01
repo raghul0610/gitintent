@@ -1,6 +1,7 @@
 export { Badge } from "./badge";
 export { Button } from "./button";
 export { Icon, ICONS } from "./icon";
+export { IconButton } from "./icon-button";
 export { Input } from "./input";
 export { Modal } from "./modal";
 export { Popover } from "./popover";
