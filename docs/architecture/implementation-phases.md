@@ -30,3 +30,12 @@
 - Design tokens, typography, icon registry, and reusable UI primitives are centralized.
 - Reduced-motion preferences and keyboard focus treatment are respected.
 - CI runs type checking, tests, and production build.
+
+## Phase 2 acceptance
+
+- Responsive application shell with top navigation, repository navigation, central workspace, intent assistant, and status bar.
+- Navigation selection changes the active workspace view without implying repository data exists.
+- Sidebar and intent assistant visibility controls work at supported viewport sizes.
+- Repository-dependent actions remain unavailable until Phase 3.
+- Semantic landmarks, accessible control labels, keyboard focus, and reduced-motion behavior are preserved.
+- Shell interaction and rendering are covered by component tests.
