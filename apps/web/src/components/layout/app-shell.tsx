@@ -28,6 +28,7 @@ interface AppShellProps {
 export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [activeSection, setActiveSection] = useState<WorkspaceSection>(initialSection);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(true);
   const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
 
@@ -35,6 +36,14 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
     <div className="flex h-screen min-h-[560px] min-w-[320px] flex-col overflow-hidden bg-canvas text-ink">
       <header className="z-20 flex h-16 shrink-0 items-center justify-between border-b border-line bg-surface/90 px-4 backdrop-blur sm:px-6">
         <div className="flex min-w-0 items-center gap-4">
+          <IconButton
+            icon="more"
+            label={mobileNavOpen ? "Close mobile workspace navigation" : "Open mobile workspace navigation"}
+            size="sm"
+            className="sm:hidden"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((open) => !open)}
+          />
           <IconButton
             icon="more"
             label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
@@ -71,6 +80,23 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
           />
         </div>
       </header>
+
+      {mobileNavOpen ? (
+        <nav aria-label="Mobile workspace sections" className="grid grid-cols-2 gap-1 border-b border-line bg-surface/70 p-2 sm:hidden">
+          {navigation.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={activeSection === item.id ? "page" : undefined}
+              onClick={() => { setActiveSection(item.id); setMobileNavOpen(false); }}
+              className={`flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${activeSection === item.id ? "bg-accent/10 font-medium text-accent" : "text-ink-secondary hover:bg-surface-hover"}`}
+            >
+              <Icon name={item.icon} size="sm" />
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      ) : null}
 
       <div className="flex min-h-0 flex-1">
         <aside
