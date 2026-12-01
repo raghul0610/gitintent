@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { realpath, stat } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, isAbsolute } from "node:path";
 import type {
   RepositoryChange,
   RepositoryChangeKind,
@@ -110,7 +110,7 @@ function buildCounts(changes: RepositoryChange[]) {
 
 async function resolveRepositoryRoot(requestedPath: string): Promise<string> {
   const normalizedPath = requestedPath.trim();
-  if (!normalizedPath || normalizedPath.length > 4096 || normalizedPath.includes("\0")) {
+  if (!normalizedPath || !isAbsolute(normalizedPath) || normalizedPath.length > 4096 || normalizedPath.includes("\0")) {
     throw new GitIntegrationError("INVALID_REPOSITORY_PATH", "Enter a valid absolute folder path.", 400);
   }
 
