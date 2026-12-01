@@ -1,0 +1,238 @@
+import { createHash, randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
+import type { GitOperation, GitOperationPlan, GitOperationResult, RepositoryStatus } from "@gitintent/shared-contracts";
+import { GitIntegrationError, inspectRepositoryStatus } from "./git.js";
+
+interface Snapshot { path: string; head: string | null; branch: string | null; fingerprint: string; status: RepositoryStatus }
+interface StoredPlan { plan: GitOperationPlan; operation: GitOperation; snapshot: Snapshot; stashHash?: string }
+
+const PLAN_TTL_MS = 2 * 60 * 1000;
+const pendingPlans = new Map<string, StoredPlan>();
+const executingRepositories = new Set<string>();
+
+function runGit(args: string[], cwd: string): Promise<{ stdout: string; stderr: string }> {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of Object.keys(env)) if (key.toUpperCase().startsWith("GIT_")) delete env[key];
+  env.GIT_OPTIONAL_LOCKS = "0";
+  env.GIT_TERMINAL_PROMPT = "0";
+  env.GIT_CONFIG_NOSYSTEM = "1";
+  return new Promise((resolve, reject) => {
+    execFile("git", ["-c", "core.fsmonitor=false", ...args], {
+      cwd, env, windowsHide: true, timeout: 30_000, maxBuffer: 2 * 1024 * 1024
+    }, (error, stdout, stderr) => {
+      if (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT") return reject(new GitIntegrationError("GIT_NOT_INSTALLED", "Git was not found on this computer.", 503));
+        if ("killed" in error && error.killed) return reject(new GitIntegrationError("GIT_COMMAND_TIMEOUT", "Git did not respond within 30 seconds.", 504));
+        return reject(new GitIntegrationError("GIT_OPERATION_FAILED", stderr.trim() || "Git could not complete the operation.", 409));
+      }
+      resolve({ stdout, stderr });
+    });
+  });
+}
+
+async function captureSnapshot(requestedPath: string): Promise<Snapshot> {
+  const status = await inspectRepositoryStatus(requestedPath);
+  const [headResult, branchResult, porcelain] = await Promise.all([
+    runGit(["rev-parse", "--verify", "HEAD"], status.path).catch(() => ({ stdout: "", stderr: "" })),
+    runGit(["branch", "--show-current"], status.path),
+    runGit(["status", "--porcelain=v1", "--branch", "--untracked-files=all"], status.path)
+  ]);
+  const head = headResult.stdout.trim() || null;
+  const branch = branchResult.stdout.trim() || null;
+  const fingerprint = createHash("sha256").update(status.path).update("\0").update(head ?? "")
+    .update("\0").update(branch ?? "").update("\0").update(porcelain.stdout).digest("hex");
+  return { path: status.path, head, branch, fingerprint, status };
+}
+
+function cleanExpiredPlans(): void {
+  const now = Date.now();
+  for (const [id, stored] of pendingPlans) if (Date.parse(stored.plan.expiresAt) <= now) pendingPlans.delete(id);
+  while (pendingPlans.size >= 100) {
+    const oldest = pendingPlans.keys().next().value as string | undefined;
+    if (!oldest) break;
+    pendingPlans.delete(oldest);
+  }
+}
+
+function requireText(value: unknown, field: string, max: number): string {
+  if (typeof value !== "string" || !value.trim() || value.length > max || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)) {
+    throw new GitIntegrationError("INVALID_OPERATION_INPUT", field + " must be non-empty text within " + max + " characters.", 400);
+  }
+  return value.trim();
+}
+
+function normalizeOperation(value: unknown): GitOperation {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new GitIntegrationError("INVALID_OPERATION", "Choose a supported Git operation.", 400);
+  const input = value as Record<string, unknown>;
+  switch (input.type) {
+    case "stage-all":
+    case "unstage-all": return { type: input.type };
+    case "commit": return { type: "commit", message: requireText(input.message, "Commit message", 5000) };
+    case "branch-create": return {
+      type: "branch-create", name: requireText(input.name, "Branch name", 240),
+      ...(input.base === undefined || input.base === "" ? {} : { base: requireText(input.base, "Base branch", 240) })
+    };
+    case "branch-switch":
+    case "branch-delete": return { type: input.type, name: requireText(input.name, "Branch name", 240) };
+    case "stash-save": return { type: "stash-save", message: input.message === undefined || input.message === "" ? "GitIntent stash" : requireText(input.message, "Stash message", 500) };
+    case "stash-apply":
+    case "stash-pop":
+    case "stash-drop": return { type: input.type, selector: requireText(input.selector, "Stash selector", 32) };
+    default: throw new GitIntegrationError("UNSUPPORTED_OPERATION", "This Git operation is not supported in Phase 5.", 400);
+  }
+}
+
+async function branchExists(name: string, cwd: string): Promise<boolean> {
+  try { await runGit(["show-ref", "--verify", "--quiet", "refs/heads/" + name], cwd); return true; }
+  catch { return false; }
+}
+
+async function getStashHash(selector: string, cwd: string): Promise<string> {
+  if (!/^stash@\{(?:0|[1-9]\d*)\}$/.test(selector)) throw new GitIntegrationError("INVALID_STASH_SELECTOR", "Select a valid stash entry.", 400);
+  const result = await runGit(["stash", "list", "--format=%gd%x00%H"], cwd);
+  const match = result.stdout.split("\n").filter(Boolean).map((line) => line.split("\0")).find((fields) => fields[0] === selector);
+  if (!match?.[1]) throw new GitIntegrationError("STASH_NOT_FOUND", "That stash entry no longer exists. Refresh the stash list and try again.", 409);
+  return match[1];
+}
+
+function requireClean(snapshot: Snapshot, action: string): void {
+  if (snapshot.status.changes.length) throw new GitIntegrationError("WORKING_TREE_NOT_CLEAN", "Commit or stash your current changes before " + action + ".", 409);
+}
+
+async function validateOperation(operation: GitOperation, snapshot: Snapshot): Promise<{ summary: string; risk: GitOperationPlan["risk"]; warnings: string[]; stashHash?: string }> {
+  const status = snapshot.status;
+  const cwd = snapshot.path;
+  switch (operation.type) {
+    case "stage-all":
+      if (!status.changes.some((change) => change.worktreeStatus !== " " || change.kind === "untracked")) throw new GitIntegrationError("NO_UNSTAGED_CHANGES", "There are no unstaged or untracked changes to stage.", 409);
+      return { summary: "Stage all " + status.changes.length + " working-tree change(s)", risk: "low", warnings: ["Stages all modified, deleted and untracked files."] };
+    case "unstage-all":
+      if (!status.counts.staged) throw new GitIntegrationError("NO_STAGED_CHANGES", "There are no staged changes to unstage.", 409);
+      return { summary: "Unstage all " + status.counts.staged + " staged change(s)", risk: "low", warnings: ["Only the Git index changes; working-tree file contents are preserved."] };
+    case "commit":
+      if (!status.counts.staged) throw new GitIntegrationError("NO_STAGED_CHANGES", "Stage at least one change before creating a commit.", 409);
+      if (status.counts.conflicted) throw new GitIntegrationError("UNRESOLVED_CONFLICTS", "Resolve merge conflicts before committing.", 409);
+      return { summary: "Create commit: " + operation.message.split("\n")[0], risk: "high", warnings: ["Repository-configured Git commit hooks may run."] };
+    case "branch-create": {
+      await runGit(["check-ref-format", "--branch", operation.name], cwd);
+      if (await branchExists(operation.name, cwd)) throw new GitIntegrationError("BRANCH_ALREADY_EXISTS", "That local branch already exists.", 409);
+      if (operation.base) await runGit(["rev-parse", "--verify", "--end-of-options", operation.base + "^{commit}"], cwd);
+      else if (!snapshot.head) throw new GitIntegrationError("NO_BASE_COMMIT", "Create an initial commit or provide an existing base commit.", 409);
+      return { summary: "Create local branch " + operation.name, risk: "medium", warnings: ["The new branch is created but not checked out."] };
+    }
+    case "branch-switch":
+      await runGit(["check-ref-format", "--branch", operation.name], cwd);
+      if (!(await branchExists(operation.name, cwd))) throw new GitIntegrationError("BRANCH_NOT_FOUND", "That local branch does not exist.", 404);
+      if (snapshot.branch === operation.name) throw new GitIntegrationError("BRANCH_ALREADY_CURRENT", "That branch is already checked out.", 409);
+      requireClean(snapshot, "switching branches");
+      return { summary: "Switch to local branch " + operation.name, risk: "medium", warnings: ["The working tree must remain clean until execution."] };
+    case "branch-delete":
+      await runGit(["check-ref-format", "--branch", operation.name], cwd);
+      if (!(await branchExists(operation.name, cwd))) throw new GitIntegrationError("BRANCH_NOT_FOUND", "That local branch does not exist.", 404);
+      if (snapshot.branch === operation.name) throw new GitIntegrationError("CANNOT_DELETE_CURRENT_BRANCH", "Switch to another branch before deleting the current branch.", 409);
+      return { summary: "Delete local branch " + operation.name, risk: "high", warnings: ["Git refuses deletion when the branch contains unmerged commits. Force-delete is not available."] };
+    case "stash-save":
+      if (!status.changes.length) throw new GitIntegrationError("NO_CHANGES_TO_STASH", "There are no working-tree changes to stash.", 409);
+      return { summary: "Stash " + status.changes.length + " working-tree change(s)", risk: "low", warnings: ["Includes untracked files and leaves the working tree clean."] };
+    case "stash-apply":
+    case "stash-pop": {
+      requireClean(snapshot, "applying a stash");
+      const stashHash = await getStashHash(operation.selector, cwd);
+      return { summary: (operation.type === "stash-pop" ? "Apply and remove " : "Apply ") + operation.selector,
+        risk: operation.type === "stash-pop" ? "high" : "medium",
+        warnings: [operation.type === "stash-pop" ? "Conflicts leave the stash entry available." : "Applying a stash may produce conflicts."], stashHash };
+    }
+    case "stash-drop": {
+      const stashHash = await getStashHash(operation.selector, cwd);
+      return { summary: "Permanently drop " + operation.selector, risk: "high", warnings: ["The selected stash entry is removed."], stashHash };
+    }
+  }
+}
+
+export async function planRepositoryOperation(path: string, requestedOperation: unknown): Promise<GitOperationPlan> {
+  const operation = normalizeOperation(requestedOperation);
+  const snapshot = await captureSnapshot(path);
+  const validation = await validateOperation(operation, snapshot);
+  cleanExpiredPlans();
+  const plan: GitOperationPlan = {
+    id: randomUUID(), operation, summary: validation.summary, risk: validation.risk, warnings: validation.warnings,
+    createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + PLAN_TTL_MS).toISOString()
+  };
+  pendingPlans.set(plan.id, { plan, operation, snapshot, stashHash: validation.stashHash });
+  return plan;
+}
+
+async function executeOperation(stored: StoredPlan): Promise<string> {
+  const operation = stored.operation;
+  const cwd = stored.snapshot.path;
+  switch (operation.type) {
+    case "stage-all": await runGit(["add", "--all", "--", "."], cwd); return "Staged all working-tree changes.";
+    case "unstage-all":
+      if (stored.snapshot.head) await runGit(["reset", "--mixed", "HEAD", "--", "."], cwd);
+      else await runGit(["rm", "--cached", "--recursive", "--ignore-unmatch", "--", "."], cwd);
+      return "Unstaged all changes without modifying working-tree files.";
+    case "commit": await runGit(["commit", "-m", operation.message], cwd); return "Commit created.";
+    case "branch-create": {
+      const base = operation.base
+        ? (await runGit(["rev-parse", "--verify", "--end-of-options", operation.base + "^{commit}"], cwd)).stdout.trim()
+        : stored.snapshot.head ?? "";
+      await runGit(["branch", "--", operation.name, base], cwd);
+      return "Created branch " + operation.name + ".";
+    }
+    case "branch-switch": await runGit(["switch", "--", operation.name], cwd); return "Switched to " + operation.name + ".";
+    case "branch-delete": await runGit(["branch", "-d", "--", operation.name], cwd); return "Deleted branch " + operation.name + ".";
+    case "stash-save": await runGit(["stash", "push", "--include-untracked", "-m", operation.message], cwd); return "Saved working-tree changes to a stash.";
+    case "stash-apply": await runGit(["stash", "apply", operation.selector], cwd); return "Applied " + operation.selector + ".";
+    case "stash-pop": await runGit(["stash", "pop", operation.selector], cwd); return "Applied and removed " + operation.selector + ".";
+    case "stash-drop": await runGit(["stash", "drop", operation.selector], cwd); return "Dropped " + operation.selector + ".";
+  }
+}
+
+async function verifyOperation(stored: StoredPlan, after: Snapshot): Promise<void> {
+  const op = stored.operation;
+  const fail = (reason: string): never => { throw new GitIntegrationError("OPERATION_VERIFICATION_FAILED", "Git ran the operation, but verification failed: " + reason, 500); };
+  switch (op.type) {
+    case "stage-all": if (!after.status.counts.staged) fail("no staged changes were detected."); break;
+    case "unstage-all": if (after.status.counts.staged) fail("some staged changes remain."); break;
+    case "commit": if (!after.head || after.head === stored.snapshot.head) fail("HEAD did not advance."); break;
+    case "branch-create": if (!(await branchExists(op.name, after.path))) fail("the new branch was not found."); break;
+    case "branch-switch": if (after.branch !== op.name) fail("the requested branch is not checked out."); break;
+    case "branch-delete": if (await branchExists(op.name, after.path)) fail("the branch still exists."); break;
+    case "stash-save": if (after.status.changes.length) fail("the working tree is not clean after stashing."); break;
+    case "stash-pop":
+    case "stash-drop": {
+      const list = await runGit(["stash", "list", "--format=%H"], after.path);
+      if (stored.stashHash && list.stdout.split("\n").includes(stored.stashHash)) fail("the selected stash entry is still present.");
+      break;
+    }
+    case "stash-apply": break;
+  }
+}
+
+export async function executeRepositoryOperation(path: string, planId: unknown, approved: unknown): Promise<GitOperationResult> {
+  if (approved !== true) throw new GitIntegrationError("APPROVAL_REQUIRED", "Explicit approval is required before a Git operation can execute.", 403);
+  if (typeof planId !== "string" || !/^[0-9a-f-]{36}$/i.test(planId)) throw new GitIntegrationError("INVALID_PLAN_ID", "A valid operation plan is required.", 400);
+  const stored = pendingPlans.get(planId);
+  if (!stored) throw new GitIntegrationError("PLAN_NOT_FOUND", "This operation plan is missing or expired. Create a new plan.", 404);
+  if (Date.parse(stored.plan.expiresAt) <= Date.now()) {
+    pendingPlans.delete(planId);
+    throw new GitIntegrationError("PLAN_EXPIRED", "This operation plan has expired. Review a new plan.", 409);
+  }
+  const current = await captureSnapshot(path);
+  if (current.path !== stored.snapshot.path || current.fingerprint !== stored.snapshot.fingerprint) {
+    pendingPlans.delete(planId);
+    throw new GitIntegrationError("REPOSITORY_STATE_CHANGED", "The repository changed after this plan was created. Refresh and review a new plan.", 409);
+  }
+  if (executingRepositories.has(current.path)) throw new GitIntegrationError("OPERATION_IN_PROGRESS", "Another GitIntent operation is already running for this repository.", 409);
+  pendingPlans.delete(planId);
+  executingRepositories.add(current.path);
+  try {
+    const summary = await executeOperation(stored);
+    const after = await captureSnapshot(current.path);
+    await verifyOperation(stored, after);
+    return { planId, summary, repository: after.status };
+  } finally {
+    executingRepositories.delete(current.path);
+  }
+}
