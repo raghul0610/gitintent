@@ -334,7 +334,7 @@ export async function getRepositoryDiff(
     baseArgs = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
     if (scope === "staged") baseArgs.push("--cached");
   }
-  if (path) baseArgs.push("--", \`:(literal)\${path}\`);
+  if (path) baseArgs.push("--", ":(literal)" + path);
 
   const [patchResult, statResult] = await Promise.all([
     runGit([...baseArgs, "--unified=3"], root),
