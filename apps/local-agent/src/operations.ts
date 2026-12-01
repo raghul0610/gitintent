@@ -33,15 +33,23 @@ function runGit(args: string[], cwd: string): Promise<{ stdout: string; stderr: 
 
 async function captureSnapshot(requestedPath: string): Promise<Snapshot> {
   const status = await inspectRepositoryStatus(requestedPath);
-  const [headResult, branchResult, porcelain] = await Promise.all([
+  const [headResult, branchResult, porcelain, trackedDiff, untracked] = await Promise.all([
     runGit(["rev-parse", "--verify", "HEAD"], status.path).catch(() => ({ stdout: "", stderr: "" })),
     runGit(["branch", "--show-current"], status.path),
-    runGit(["status", "--porcelain=v1", "--branch", "--untracked-files=all"], status.path)
+    runGit(["status", "--porcelain=v1", "--branch", "--untracked-files=all"], status.path),
+    runGit(["diff", "--binary", "HEAD"], status.path).catch(() => ({ stdout: "", stderr: "" })),
+    runGit(["ls-files", "--others", "--exclude-standard", "-z"], status.path)
   ]);
+  const untrackedPaths = untracked.stdout.split("\0").filter(Boolean);
+  // Hash untracked file contents locally; only the resulting hashes enter the fingerprint.
+  const untrackedHashes = untrackedPaths.length
+    ? (await runGit(["hash-object", "--no-filters", "--", ...untrackedPaths], status.path)).stdout
+    : "";
   const head = headResult.stdout.trim() || null;
   const branch = branchResult.stdout.trim() || null;
   const fingerprint = createHash("sha256").update(status.path).update("\0").update(head ?? "")
-    .update("\0").update(branch ?? "").update("\0").update(porcelain.stdout).digest("hex");
+    .update("\0").update(branch ?? "").update("\0").update(porcelain.stdout)
+    .update("\0").update(trackedDiff.stdout).update("\0").update(untrackedHashes).digest("hex");
   return { path: status.path, head, branch, fingerprint, status };
 }
 
