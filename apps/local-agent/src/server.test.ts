@@ -81,6 +81,21 @@ describe("local agent HTTP boundary and Git navigation", () => {
     });
   });
 
+  it("interprets broad GitHub intents without requiring a repository path", async () => {
+    const response = await post("/v1/intent/interpret", {
+      request: "Show me all open pull requests that need review"
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      intent: {
+        kind: "navigation",
+        domain: "github",
+        destination: "pull-requests",
+        provider: "rules"
+      }
+    });
+  });
+
   it("answers a preflight only for an allowlisted origin", async () => {
     const response = await fetch(baseUrl + "/v1/repositories/branches", {
       method: "OPTIONS",
