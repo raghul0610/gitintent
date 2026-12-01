@@ -216,7 +216,8 @@ export async function listRepositoryCommits(requestedPath: string, requestedLimi
   const limit = Number.isInteger(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
   const result = await runGit([
     "log",
-    "--all",
+    "--branches",
+    "--remotes",
     "--topo-order",
     "--date=iso-strict",
     "--no-show-signature",
