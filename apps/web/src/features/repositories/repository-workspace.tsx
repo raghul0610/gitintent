@@ -244,7 +244,7 @@ function BranchesView({ path, token }: { path: string; token: string }) {
         </div>
       ))}
       <p className="mt-4 text-[11px] leading-5 text-ink-muted">
-        Branch inspection is read-only in this phase. Creating, switching, renaming and deleting branches are Git operations reserved for Phase 5.
+        Branch inspection remains read-only here. Use Operations to create, switch, or safely delete local branches.
       </p>
     </Surface>
   );
@@ -383,7 +383,7 @@ function StashesView({ path, token }: { path: string; token: string }) {
           <span className="font-mono text-[10px] text-ink-muted">{stash.hash.slice(0, 7)}</span>
         </div>
       ))}
-      <p className="mt-4 text-[11px] text-ink-muted">Applying, popping and dropping stashes are state-changing operations reserved for Phase 5.</p>
+      <p className="mt-4 text-[11px] text-ink-muted">Use Operations to save, apply, pop, or drop a stash after reviewing its execution plan.</p>
     </Surface>
   );
 }
