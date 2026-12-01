@@ -258,7 +258,7 @@ function sanitizeRemoteUrl(value: string): string {
     return parsed.host + parsed.pathname.replace(/\/$/, "");
   } catch {
     const scpLike = value.match(/^(?:[^@]+@)?([^:]+):(.+)$/);
-    if (scpLike) return \`${scpLike[1]}/${scpLike[2]}\`;
+    if (scpLike) return scpLike[1] + "/" + scpLike[2];
     return value.replace(/\?.*$/, "").replace(/#.*$/, "");
   }
 }
