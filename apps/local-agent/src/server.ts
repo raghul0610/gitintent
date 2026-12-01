@@ -1,0 +1,140 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { LocalAgentHealth } from "@gitintent/shared-contracts";
+import { discoverRepository, getGitVersion, GitIntegrationError, inspectRepositoryStatus } from "./git.js";
+import { isAllowedOrigin, isLoopbackHost, isValidPairingToken } from "./security.js";
+
+const AGENT_VERSION = "0.1.0";
+const MAX_BODY_BYTES = 16 * 1024;
+
+interface LocalAgentOptions {
+  token: string;
+  allowedOrigins: string[];
+}
+
+function sendJson(response: ServerResponse, statusCode: number, payload: unknown): void {
+  response.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
+  response.end(JSON.stringify(payload));
+}
+
+async function readJsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buffer.length;
+    if (totalBytes > MAX_BODY_BYTES) {
+      throw new GitIntegrationError("REQUEST_TOO_LARGE", "Request body exceeds the allowed size.", 413);
+    }
+    chunks.push(buffer);
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Expected a JSON object.");
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    throw new GitIntegrationError("INVALID_JSON", "Request body must be a valid JSON object.", 400);
+  }
+}
+
+function requirePairingToken(request: IncomingMessage, expectedToken: string): boolean {
+  const provided = request.headers["x-gitintent-token"];
+  return isValidPairingToken(typeof provided === "string" ? provided : undefined, expectedToken);
+}
+
+export function createLocalAgentServer(options: LocalAgentOptions): Server {
+  return createServer(async (request, response) => {
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Cache-Control", "no-store");
+
+    const host = request.headers.host ?? "";
+    const origin = request.headers.origin;
+    if (!isLoopbackHost(host)) {
+      sendJson(response, 403, { error: { code: "HOST_NOT_ALLOWED", message: "The local agent only accepts loopback requests." } });
+      return;
+    }
+    if (typeof origin !== "string" || !isAllowedOrigin(origin, options.allowedOrigins)) {
+      sendJson(response, 403, { error: { code: "ORIGIN_NOT_ALLOWED", message: "This web origin is not allowed to access the local agent." } });
+      return;
+    }
+
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-GitIntent-Token");
+    response.setHeader("Vary", "Origin");
+
+    if (request.method === "OPTIONS") {
+      response.writeHead(204);
+      response.end();
+      return;
+    }
+
+    const pathname = new URL(request.url ?? "/", `http://${host}`).pathname;
+    try {
+      if (request.method === "GET" && pathname === "/v1/health") {
+        let gitVersion: string | null = null;
+        try {
+          gitVersion = await getGitVersion();
+        } catch {
+          gitVersion = null;
+        }
+        const payload: LocalAgentHealth = {
+          status: "ok",
+          service: "gitintent-local-agent",
+          version: AGENT_VERSION,
+          gitAvailable: gitVersion !== null,
+          gitVersion,
+          authenticationRequired: true
+        };
+        sendJson(response, 200, payload);
+        return;
+      }
+
+      if (request.method !== "POST" || !["/v1/repositories/discover", "/v1/repositories/status"].includes(pathname)) {
+        sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Endpoint not found." } });
+        return;
+      }
+
+      if (!requirePairingToken(request, options.token)) {
+        sendJson(response, 401, { error: { code: "PAIRING_TOKEN_INVALID", message: "The local agent pairing token is missing or invalid." } });
+        return;
+      }
+
+      if (!request.headers["content-type"]?.toLowerCase().includes("application/json")) {
+        sendJson(response, 415, { error: { code: "UNSUPPORTED_MEDIA_TYPE", message: "Send a JSON request body." } });
+        return;
+      }
+
+      const body = await readJsonBody(request);
+      if (typeof body.path !== "string") {
+        sendJson(response, 400, { error: { code: "REPOSITORY_PATH_REQUIRED", message: "A repository folder path is required." } });
+        return;
+      }
+
+      const repository = pathname.endsWith("/discover")
+        ? await discoverRepository(body.path)
+        : await inspectRepositoryStatus(body.path);
+      sendJson(response, 200, { repository });
+    } catch (error) {
+      if (error instanceof GitIntegrationError) {
+        sendJson(response, error.statusCode, { error: { code: error.code, message: error.message } });
+        return;
+      }
+      sendJson(response, 500, { error: { code: "INTERNAL_ERROR", message: "The local agent could not complete the request." } });
+    }
+  });
+}
+
+export function startLocalAgent(options: LocalAgentOptions, port = 4317): Promise<Server> {
+  const server = createLocalAgentServer(options);
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => {
+      server.removeListener("error", reject);
+      resolve(server);
+    });
+  });
+}
