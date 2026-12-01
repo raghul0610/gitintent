@@ -11,5 +11,6 @@ export {
   fetchRepositoryRemotes,
   fetchRepositoryTags,
   createRepositoryOperationPlan,
-  executeRepositoryOperation
+  executeRepositoryOperation,
+  interpretRepositoryIntent
 } from "./local-agent-client";
