@@ -66,3 +66,18 @@
 - No Git state-changing operations are introduced in this phase.
 - Tests cover temporary Git repositories, branch classification, commit parent relationships, diff path validation, stash/tag/remotes discovery, and remote credential redaction.
 - GitHub Actions runs type checking, tests and production builds for both applications on every pull request.
+
+
+## Phase 5 acceptance
+
+- The local agent exposes only typed, allowlisted Git operations; no arbitrary command or shell endpoint exists.
+- Every operation is first validated and represented by a short-lived server-side plan.
+- Execution requires explicit approval of the plan ID; rejected or expired plans cannot execute.
+- The repository path, HEAD, current branch and complete porcelain status are fingerprinted at plan time and rechecked before execution.
+- Stage-all, unstage-all, commit, local branch create/switch/delete, and stash save/apply/pop/drop are supported.
+- Branch deletion uses Git's safe non-force mode; branch switching and stash application require a clean working tree.
+- Stash plans are bound to the selected stash object hash, not only its mutable list selector.
+- Successful operations are followed by repository-state verification; failures do not trigger an unsafe automatic rollback.
+- Operations are protected by the existing loopback binding, exact Origin allowlist, pairing token and bounded JSON body.
+- Temporary-repository tests cover approval, stale plans, branch safety, commit, stage/unstage and stash behavior.
+- Network synchronization (fetch/pull/push), merge conflict resolution and GitHub-side operations remain outside this local-only phase until remote authorization and recovery semantics are designed.
