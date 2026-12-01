@@ -18,7 +18,7 @@ console.log(`GitIntent Local Agent listening at http://127.0.0.1:${configuredPor
 console.log(`Allowed web origins: ${allowedOrigins.join(", ")}`);
 console.log("Pairing token (enter it in GitIntent; do not share it):");
 console.log(token);
-console.log("This agent exposes read-only Git inspection endpoints. Press Ctrl+C to stop.");
+console.log("Git inspection is read-only; state-changing operations require a fresh plan and explicit approval in GitIntent. Press Ctrl+C to stop.");
 
 const shutdown = () => {
   server.close(() => process.exit(0));
