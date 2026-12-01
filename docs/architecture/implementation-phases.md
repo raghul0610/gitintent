@@ -39,3 +39,16 @@
 - Repository-dependent actions remain unavailable until Phase 3.
 - Semantic landmarks, accessible control labels, keyboard focus, and reduced-motion behavior are preserved.
 - Shell interaction and rendering are covered by component tests.
+
+
+## Phase 3 acceptance
+
+- A separate local companion process binds only to loopback and reports Git availability.
+- Browser requests are restricted by exact Origin allowlist and a cryptographically random pairing token.
+- Repository selection accepts an explicit absolute path; the agent resolves it to a canonical Git working-tree root.
+- Git is invoked with fixed argument arrays through `execFile`; no shell invocation or arbitrary command endpoint exists.
+- Repository inspection returns repository name/path, current branch, HEAD, clean/dirty state, changed-file statuses, and upstream ahead/behind counts.
+- Repository discovery and status inspection are read-only. No file contents are read or uploaded, and no Git write operations are exposed.
+- The web application can connect, display repository context, list working-tree changes, and refresh status.
+- Unit tests cover Git porcelain parsing, origin/host/token validation, and the browser API client.
+- GitHub Actions runs type checking, tests, and production builds for both the web app and local agent.
