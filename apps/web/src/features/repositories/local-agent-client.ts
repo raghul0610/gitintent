@@ -1,4 +1,4 @@
-import type { GitBranch, GitCommit, GitDiff, GitRemote, GitStash, GitTag, LocalAgentHealth, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { GitBranch, GitCommit, GitDiff, GitOperation, GitOperationPlan, GitOperationResult, GitRemote, GitStash, GitTag, LocalAgentHealth, RepositoryStatus } from "@gitintent/shared-contracts";
 
 const LOCAL_AGENT_BASE_URL = "http://127.0.0.1:4317";
 
@@ -124,4 +124,30 @@ export async function fetchRepositoryTags(path: string, token: string): Promise<
     body: { path }
   });
   return result.tags;
+}
+
+
+export async function createRepositoryOperationPlan(
+  path: string,
+  token: string,
+  operation: GitOperation
+): Promise<GitOperationPlan> {
+  const result = await request<{ plan: GitOperationPlan }>("/v1/repositories/operations/plan", {
+    token,
+    body: { path, operation }
+  });
+  return result.plan;
+}
+
+export async function executeRepositoryOperation(
+  path: string,
+  token: string,
+  planId: string,
+  approved: boolean
+): Promise<GitOperationResult> {
+  const result = await request<{ result: GitOperationResult }>("/v1/repositories/operations/execute", {
+    token,
+    body: { path, planId, approved }
+  });
+  return result.result;
 }
