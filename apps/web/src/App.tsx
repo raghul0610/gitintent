@@ -29,7 +29,7 @@ export default function App() {
         <header className="flex items-center justify-between">
           <a href="/" className="flex items-center gap-3" aria-label="GitIntent home">
             <span className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface text-accent">
-              <Icon name="git-branch" size="lg" />
+              <Icon name="branch" size="lg" />
             </span>
             <span className="font-display text-2xl font-bold tracking-tight">GitIntent</span>
           </a>
