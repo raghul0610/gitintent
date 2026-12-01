@@ -97,7 +97,8 @@ export interface GitTag {
 
 export interface GitDiff {
   path: string | null;
-  scope: "working" | "staged";
+  scope: "working" | "staged" | "commit";
+  commitHash: string | null;
   patch: string;
   additions: number;
   deletions: number;
