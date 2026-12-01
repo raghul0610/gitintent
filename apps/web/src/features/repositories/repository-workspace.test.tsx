@@ -128,7 +128,7 @@ describe("RepositoryWorkspace", () => {
 
   it("renders commit graph and loads the selected commit diff", async () => {
     render(<RepositoryWorkspace {...commonProps} section="history" />);
-    expect(await screen.findByText("Implement repository view")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Implement repository view" })).toBeInTheDocument();
     await waitFor(() => {
       expect(fetchRepositoryDiff).toHaveBeenCalledWith(
         repository.path,
