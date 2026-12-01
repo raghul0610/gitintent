@@ -55,3 +55,50 @@ export interface LocalAgentHealth {
   gitVersion: string | null;
   authenticationRequired: true;
 }
+
+
+export interface GitBranch {
+  name: string;
+  kind: "local" | "remote";
+  current: boolean;
+  commit: string;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+}
+
+export interface GitCommit {
+  hash: string;
+  shortHash: string;
+  parents: string[];
+  author: string;
+  authoredAt: string;
+  subject: string;
+  refs: string[];
+}
+
+export interface GitStash {
+  selector: string;
+  hash: string;
+  message: string;
+}
+
+export interface GitRemote {
+  name: string;
+  url: string;
+}
+
+export interface GitTag {
+  name: string;
+  hash: string;
+  createdAt: string | null;
+  subject: string;
+}
+
+export interface GitDiff {
+  path: string | null;
+  scope: "working" | "staged";
+  patch: string;
+  additions: number;
+  deletions: number;
+}
