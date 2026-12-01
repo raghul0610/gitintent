@@ -32,12 +32,14 @@ export function Button({
   size = "md",
   loading = false,
   disabled,
+  type = "button",
   children,
   className = "",
   ...props
 }: ButtonProps) {
   return (
     <button
+      type={type}
       className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
