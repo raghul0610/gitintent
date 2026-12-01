@@ -14,7 +14,7 @@ const baseStyles =
   "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background,color,border,transform,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:translate-y-px disabled:pointer-events-none disabled:opacity-45";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "border border-accent bg-accent text-[#17131f] hover:bg-[#c7b3ff] active:bg-[#a98df5]",
+  primary: "border border-accent bg-accent text-[#090909] hover:bg-[#ffa64d] active:bg-[#e87512]",
   secondary: "border border-line bg-surface-raised text-ink hover:bg-surface-hover",
   ghost: "border border-transparent bg-transparent text-ink-secondary hover:bg-surface-hover hover:text-ink",
   outline: "border border-line bg-transparent text-ink hover:border-accent/50 hover:bg-accent/5",
