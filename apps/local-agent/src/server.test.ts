@@ -41,6 +41,7 @@ describe("local agent HTTP boundary and Git navigation", () => {
     execFileSync("git", ["commit", "-am", "add second line"], { cwd: repositoryPath, stdio: "ignore" });
     execFileSync("git", ["update-ref", "refs/remotes/origin/main", mainCommit], { cwd: repositoryPath });
     execFileSync("git", ["remote", "add", "origin", "https://username:secret@github.com/acme/gitintent.git?token=private"], { cwd: repositoryPath });
+    execFileSync("git", ["branch", "--set-upstream-to=origin/main", "feature/phase-4"], { cwd: repositoryPath });
     execFileSync("git", ["tag", "v1.0.0", "-m", "first release"], { cwd: repositoryPath });
     await writeFile(join(repositoryPath, "tracked.txt"), "first line\nstashed change\n");
     execFileSync("git", ["stash", "push", "-m", "phase 4 stash"], { cwd: repositoryPath, stdio: "ignore" });
@@ -99,7 +100,7 @@ describe("local agent HTTP boundary and Git navigation", () => {
     const payload = await response.json() as { branches: Array<{ name: string; kind: string; current: boolean }> };
     expect(payload.branches).toEqual(expect.arrayContaining([
       expect.objectContaining({ name: "main", kind: "local" }),
-      expect.objectContaining({ name: "feature/phase-4", kind: "local", current: true }),
+      expect.objectContaining({ name: "feature/phase-4", kind: "local", current: true, upstream: "origin/main", ahead: 1, behind: 0 }),
       expect.objectContaining({ name: "origin/main", kind: "remote" })
     ]));
   });
@@ -124,6 +125,35 @@ describe("local agent HTTP boundary and Git navigation", () => {
     expect(payload.diff.path).toBe("tracked.txt");
     expect(payload.diff.patch).toContain("+working tree edit");
     expect(payload.diff.additions).toBeGreaterThan(0);
+  });
+
+  it("returns selected commit diffs and staged file diffs", async () => {
+    const commitHash = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: repositoryPath,
+      encoding: "utf8"
+    }).trim();
+    const commitResponse = await post("/v1/repositories/diff", {
+      path: repositoryPath,
+      filePath: "tracked.txt",
+      scope: "commit",
+      commitHash
+    });
+    const commitPayload = await commitResponse.json() as { diff: { patch: string; scope: string } };
+    expect(commitResponse.status).toBe(200);
+    expect(commitPayload.diff.scope).toBe("commit");
+    expect(commitPayload.diff.patch).toContain("+second line");
+
+    await writeFile(join(repositoryPath, "tracked.txt"), "first line\nsecond line\nstaged addition\n");
+    execFileSync("git", ["add", "tracked.txt"], { cwd: repositoryPath });
+    const stagedResponse = await post("/v1/repositories/diff", {
+      path: repositoryPath,
+      filePath: "tracked.txt",
+      scope: "staged"
+    });
+    const stagedPayload = await stagedResponse.json() as { diff: { patch: string; scope: string } };
+    expect(stagedResponse.status).toBe(200);
+    expect(stagedPayload.diff.scope).toBe("staged");
+    expect(stagedPayload.diff.patch).toContain("+staged addition");
   });
 
   it("rejects traversal and absolute paths for diff requests", async () => {
