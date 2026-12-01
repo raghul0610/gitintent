@@ -14,7 +14,7 @@ const DESTINATIONS: Record<IntentDestination, { domain: IntentDomain; label: str
   stashes: { domain: "local-git", label: "Stashes", terms: ["stash", "stashes", "shelve", "save changes temporarily"] },
   remotes: { domain: "local-git", label: "Remotes and synchronization", terms: ["remote", "remotes", "origin", "fetch", "pull", "push", "sync", "synchronize", "upstream"] },
   tags: { domain: "local-git", label: "Tags and versions", terms: ["tag", "tags", "annotated tag", "release tag", "version tag"] },
-  operations: { domain: "local-git", label: "Git operations", terms: ["stage", "unstage", "commit changes", "commit these", "git operation", "merge", "rebase", "reset", "revert", "undo", "cherry-pick", "squash", "bisect", "submodule", "submodules", "worktree", "worktrees", "hooks", "git config", "sparse checkout", "git lfs"] },
+  operations: { domain: "local-git", label: "Git operations", terms: ["stage", "unstage", "commit changes", "commit these", "git operation", "merge", "merge branch", "rebase", "rebase branch", "reset", "revert", "undo", "undo last commit", "cherry-pick", "squash", "bisect", "submodule", "submodules", "worktree", "worktrees", "hooks", "git config", "sparse checkout", "git lfs"] },
   "pull-requests": { domain: "github", label: "Pull requests", terms: ["pull request", "pull requests", "pr", "prs", "review request", "code review", "merge request"] },
   issues: { domain: "github", label: "Issues", terms: ["issue", "issues", "bug report", "ticket", "assign issue", "label issue"] },
   releases: { domain: "github", label: "GitHub releases", terms: ["github release", "releases", "publish release", "release notes"] },
