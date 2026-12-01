@@ -41,6 +41,16 @@ describe("approval-gated Git operations", () => {
     expect(git(["diff", "--cached", "--name-only"])).toBe("new.txt");
   });
 
+  it("unstages the index without changing working-tree contents", async () => {
+    await writeFile(join(repositoryPath, "new.txt"), "stage then unstage\n");
+    await approve({ type: "stage-all" });
+    expect(git(["diff", "--cached", "--name-only"])).toBe("new.txt");
+    await approve({ type: "unstage-all" });
+    expect(git(["diff", "--cached", "--name-only"])).toBe("");
+    expect(await readFile(join(repositoryPath, "new.txt"), "utf8")).toBe("stage then unstage\n");
+    expect(git(["status", "--porcelain"])).toContain("?? new.txt");
+  });
+
   it("rejects a plan when repository state changes after preview", async () => {
     await writeFile(join(repositoryPath, "new.txt"), "first\n");
     const plan = await planRepositoryOperation(repositoryPath, { type: "stage-all" });
@@ -74,6 +84,12 @@ describe("approval-gated Git operations", () => {
     await approve({ type: "stash-apply", selector: "stash@{0}" });
     expect(git(["status", "--porcelain"])).toContain("tracked.txt");
     await approve({ type: "stash-drop", selector: "stash@{0}" });
+    expect(git(["stash", "list"])).toBe("");
+
+    await writeFile(join(repositoryPath, "tracked.txt"), "pop this change\n");
+    await approve({ type: "stash-save", message: "pop test" });
+    await approve({ type: "stash-pop", selector: "stash@{0}" });
+    expect(git(["status", "--porcelain"])).toContain("tracked.txt");
     expect(git(["stash", "list"])).toBe("");
   });
 
