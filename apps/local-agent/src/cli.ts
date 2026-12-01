@@ -13,7 +13,15 @@ if (!Number.isInteger(configuredPort) || configuredPort < 1024 || configuredPort
   throw new Error("GITINTENT_LOCAL_PORT must be an integer between 1024 and 65535.");
 }
 
-const server = await startLocalAgent({ token, allowedOrigins }, configuredPort);
+const server = await startLocalAgent({
+  token,
+  allowedOrigins,
+  intentProvider: {
+    baseUrl: process.env.GITINTENT_LLM_BASE_URL,
+    apiKey: process.env.GITINTENT_LLM_API_KEY,
+    model: process.env.GITINTENT_LLM_MODEL
+  }
+}, configuredPort);
 console.log(`GitIntent Local Agent listening at http://127.0.0.1:${configuredPort}`);
 console.log(`Allowed web origins: ${allowedOrigins.join(", ")}`);
 console.log("Pairing token (enter it in GitIntent; do not share it):");
