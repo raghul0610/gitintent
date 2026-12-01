@@ -10,6 +10,7 @@ import type {
   RepositoryStatus
 } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
+import { OperationsView } from "./operations-view";
 import {
   fetchRepositoryBranches,
   fetchRepositoryCommits,
@@ -19,7 +20,7 @@ import {
   fetchRepositoryTags
 } from "./local-agent-client";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
 
 interface RepositoryWorkspaceProps {
   repository: RepositoryStatus;
@@ -536,5 +537,6 @@ export function RepositoryWorkspace({
   if (section === "stashes") return <StashesView path={repository.path} token={agentToken} />;
   if (section === "remotes") return <RemotesView path={repository.path} token={agentToken} />;
   if (section === "tags") return <TagsView path={repository.path} token={agentToken} />;
+  if (section === "operations") return <OperationsView path={repository.path} token={agentToken} onRefresh={onRefresh} />;
   return <OverviewView repository={repository} refreshing={refreshing} refreshError={refreshError} onRefresh={onRefresh} />;
 }
