@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Server } from "node:http";
 import { createLocalAgentServer } from "./server.js";
@@ -5,11 +9,42 @@ import { createLocalAgentServer } from "./server.js";
 const allowedOrigin = "http://localhost:5173";
 const pairingToken = "test-pairing-token-that-is-long-enough";
 
-describe("local agent HTTP boundary", () => {
+describe("local agent HTTP boundary and Git navigation", () => {
   let server: Server;
   let baseUrl: string;
+  let repositoryPath: string;
+
+  async function post(endpoint: string, body: Record<string, unknown>, token = pairingToken) {
+    return fetch(\`${baseUrl}${endpoint}\`, {
+      method: "POST",
+      headers: {
+        Origin: allowedOrigin,
+        "Content-Type": "application/json",
+        "X-GitIntent-Token": token
+      },
+      body: JSON.stringify(body)
+    });
+  }
 
   beforeEach(async () => {
+    repositoryPath = await mkdtemp(join(tmpdir(), "gitintent-phase4-"));
+    execFileSync("git", ["init", "-b", "main", repositoryPath], { stdio: "ignore" });
+    execFileSync("git", ["config", "user.name", "GitIntent Test"], { cwd: repositoryPath });
+    execFileSync("git", ["config", "user.email", "gitintent-test@example.invalid"], { cwd: repositoryPath });
+    await writeFile(join(repositoryPath, "tracked.txt"), "first line\n");
+    execFileSync("git", ["add", "tracked.txt"], { cwd: repositoryPath });
+    execFileSync("git", ["commit", "-m", "initial commit"], { cwd: repositoryPath, stdio: "ignore" });
+    const mainCommit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryPath, encoding: "utf8" }).trim();
+
+    execFileSync("git", ["switch", "-c", "feature/phase-4"], { cwd: repositoryPath });
+    await writeFile(join(repositoryPath, "tracked.txt"), "first line\nsecond line\n");
+    execFileSync("git", ["commit", "-am", "add second line"], { cwd: repositoryPath, stdio: "ignore" });
+    execFileSync("git", ["update-ref", "refs/remotes/origin/main", mainCommit], { cwd: repositoryPath });
+    execFileSync("git", ["remote", "add", "origin", "https://username:secret@github.com/acme/gitintent.git?token=private"], { cwd: repositoryPath });
+    execFileSync("git", ["tag", "v1.0.0", "-m", "first release"], { cwd: repositoryPath });
+    await writeFile(join(repositoryPath, "tracked.txt"), "first line\nstashed change\n");
+    execFileSync("git", ["stash", "push", "-m", "phase 4 stash"], { cwd: repositoryPath, stdio: "ignore" });
+
     server = createLocalAgentServer({
       token: pairingToken,
       allowedOrigins: [allowedOrigin]
@@ -17,17 +52,18 @@ describe("local agent HTTP boundary", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Expected a TCP server address.");
-    baseUrl = `http://127.0.0.1:${address.port}`;
+    baseUrl = \`http://127.0.0.1:${address.port}\`;
   });
 
   afterEach(async () => {
     await new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     });
+    await rm(repositoryPath, { recursive: true, force: true });
   });
 
   it("rejects requests from an unapproved browser origin", async () => {
-    const response = await fetch(`${baseUrl}/v1/health`, {
+    const response = await fetch(\`${baseUrl}/v1/health\`, {
       headers: { Origin: "https://untrusted.example" }
     });
     expect(response.status).toBe(403);
@@ -37,14 +73,7 @@ describe("local agent HTTP boundary", () => {
   });
 
   it("requires a pairing token for repository discovery", async () => {
-    const response = await fetch(`${baseUrl}/v1/repositories/discover`, {
-      method: "POST",
-      headers: {
-        Origin: allowedOrigin,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ path: "/tmp/example" })
-    });
+    const response = await post("/v1/repositories/discover", { path: repositoryPath }, "wrong-token");
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toMatchObject({
       error: { code: "PAIRING_TOKEN_INVALID" }
@@ -52,7 +81,7 @@ describe("local agent HTTP boundary", () => {
   });
 
   it("answers a preflight only for an allowlisted origin", async () => {
-    const response = await fetch(`${baseUrl}/v1/repositories/discover`, {
+    const response = await fetch(\`${baseUrl}/v1/repositories/branches\`, {
       method: "OPTIONS",
       headers: {
         Origin: allowedOrigin,
@@ -62,5 +91,70 @@ describe("local agent HTTP boundary", () => {
     });
     expect(response.status).toBe(204);
     expect(response.headers.get("access-control-allow-origin")).toBe(allowedOrigin);
+  });
+
+  it("returns local and remote branches, including slash-containing local branch names", async () => {
+    const response = await post("/v1/repositories/branches", { path: repositoryPath });
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { branches: Array<{ name: string; kind: string; current: boolean }> };
+    expect(payload.branches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "main", kind: "local" }),
+      expect.objectContaining({ name: "feature/phase-4", kind: "local", current: true }),
+      expect.objectContaining({ name: "origin/main", kind: "remote" })
+    ]));
+  });
+
+  it("returns commit history with parent relationships for graph rendering", async () => {
+    const response = await post("/v1/repositories/commits", { path: repositoryPath, limit: 10 });
+    const payload = await response.json() as { commits: Array<{ subject: string; parents: string[]; hash: string }> };
+    expect(payload.commits).toHaveLength(2);
+    expect(payload.commits[0].subject).toBe("add second line");
+    expect(payload.commits[0].parents).toContain(payload.commits[1].hash);
+  });
+
+  it("returns scoped diffs for a selected repository-relative path", async () => {
+    await writeFile(join(repositoryPath, "tracked.txt"), "first line\nworking tree edit\n");
+    const response = await post("/v1/repositories/diff", {
+      path: repositoryPath,
+      filePath: "tracked.txt",
+      scope: "working"
+    });
+    const payload = await response.json() as { diff: { patch: string; additions: number; path: string } };
+    expect(response.status).toBe(200);
+    expect(payload.diff.path).toBe("tracked.txt");
+    expect(payload.diff.patch).toContain("+working tree edit");
+    expect(payload.diff.additions).toBeGreaterThan(0);
+  });
+
+  it("rejects traversal and absolute paths for diff requests", async () => {
+    const response = await post("/v1/repositories/diff", {
+      path: repositoryPath,
+      filePath: "../outside.txt",
+      scope: "working"
+    });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "INVALID_DIFF_PATH" }
+    });
+  });
+
+  it("lists stashes and tags without exposing remote URL credentials", async () => {
+    const [stashesResponse, tagsResponse, remotesResponse] = await Promise.all([
+      post("/v1/repositories/stashes", { path: repositoryPath }),
+      post("/v1/repositories/tags", { path: repositoryPath }),
+      post("/v1/repositories/remotes", { path: repositoryPath })
+    ]);
+    const stashes = await stashesResponse.json() as { stashes: Array<{ selector: string; message: string }> };
+    const tags = await tagsResponse.json() as { tags: Array<{ name: string; subject: string }> };
+    const remotes = await remotesResponse.json() as { remotes: Array<{ name: string; url: string }> };
+
+    expect(stashes.stashes[0]).toMatchObject({ selector: "stash@{0}" });
+    expect(stashes.stashes[0].message).toContain("phase 4 stash");
+    expect(tags.tags).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "v1.0.0", subject: "first release" })
+    ]));
+    expect(remotes.remotes).toEqual([{ name: "origin", url: "github.com/acme/gitintent.git" }]);
+    expect(JSON.stringify(remotes)).not.toContain("secret");
+    expect(JSON.stringify(remotes)).not.toContain("private");
   });
 });
