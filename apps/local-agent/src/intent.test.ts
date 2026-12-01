@@ -25,6 +25,16 @@ describe("GitIntent intent routing", () => {
     expect(intent.explanation).toContain("validated planning");
   });
 
+  it("routes advanced local Git mutations into the grouped operations workspace", async () => {
+    const mergeIntent = await interpretIntent("Merge feature branch into main");
+    expect(mergeIntent.kind).toBe("operation-request");
+    expect(mergeIntent.destination).toBe("operations");
+
+    const undoIntent = await interpretIntent("Undo last commit");
+    expect(undoIntent.kind).toBe("operation-request");
+    expect(undoIntent.destination).toBe("operations");
+  });
+
   it("asks for clarification when a request does not map to a known capability", async () => {
     const intent = await interpretIntent("Can you sort this out for me?");
     expect(intent.kind).toBe("clarification");
