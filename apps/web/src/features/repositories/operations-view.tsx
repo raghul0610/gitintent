@@ -172,7 +172,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
             </select>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={busy || !selectedBranch} onClick={() => void requestPlan({ type: "branch-switch", name: selectedBranch })}>Switch</Button>
-              <Button size="sm" variant="outline" color="danger" disabled={busy || !selectedBranch} onClick={() => void requestPlan({ type: "branch-delete", name: selectedBranch })}>Delete</Button>
+              <Button size="sm" variant="outline" variant="danger" disabled={busy || !selectedBranch} onClick={() => void requestPlan({ type: "branch-delete", name: selectedBranch })}>Delete</Button>
             </div>
           </section>
 
@@ -203,7 +203,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
             <div className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={busy || !selectedStash} onClick={() => void requestPlan({ type: "stash-apply", selector: selectedStash })}>Apply</Button>
               <Button size="sm" variant="outline" disabled={busy || !selectedStash} onClick={() => void requestPlan({ type: "stash-pop", selector: selectedStash })}>Pop</Button>
-              <Button size="sm" variant="outline" color="danger" disabled={busy || !selectedStash} onClick={() => void requestPlan({ type: "stash-drop", selector: selectedStash })}>Drop</Button>
+              <Button size="sm" variant="outline" variant="danger" disabled={busy || !selectedStash} onClick={() => void requestPlan({ type: "stash-drop", selector: selectedStash })}>Drop</Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void refreshLists().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not refresh Git data."))}>Refresh lists</Button>
             </div>
           </section>
