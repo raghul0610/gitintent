@@ -227,7 +227,7 @@ export async function executeRepositoryOperation(path: string, planId: unknown, 
     pendingPlans.delete(planId);
     throw new GitIntegrationError("REPOSITORY_STATE_CHANGED", "The repository changed after this plan was created. Refresh and review a new plan.", 409);
   }
-  if (stored.operation.type.startsWith("stash-") && stored.operation.type !== "stash-save") {
+  if (stored.operation.type === "stash-apply" || stored.operation.type === "stash-pop" || stored.operation.type === "stash-drop") {
     const currentStashHash = await getStashHash(stored.operation.selector, current.path);
     if (currentStashHash !== stored.stashHash) {
       pendingPlans.delete(planId);
