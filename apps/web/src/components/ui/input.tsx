@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes } from "react";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -7,7 +7,8 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export function Input({ label, hint, error, id, className = "", ...props }: InputProps) {
-  const inputId = id ?? (label ? label.toLowerCase().replace(/[^a-z0-9]+/g, "-") : undefined);
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
   const messageId = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
   return (
     <div className="grid gap-1.5">
