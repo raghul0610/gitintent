@@ -8,7 +8,7 @@ export interface IntentProviderConfig {
 
 const DESTINATIONS: Record<IntentDestination, { domain: IntentDomain; label: string; terms: string[] }> = {
   overview: { domain: "local-git", label: "Repository overview", terms: ["overview", "repository status", "repo status", "working tree", "health", "summary"] },
-  changes: { domain: "local-git", label: "Changes and diffs", terms: ["changes", "diff", "modified files", "staged", "unstaged", "untracked", "conflict", "conflicts"] },
+  changes: { domain: "local-git", label: "Changes and diffs", terms: ["changes", "diff", "modified files", "staged", "unstaged", "untracked", "conflict", "conflicts", "merge conflicts"] },
   branches: { domain: "local-git", label: "Branches", terms: ["branch", "branches", "checkout", "switch branch", "create branch", "delete branch"] },
   history: { domain: "local-git", label: "Commit history", terms: ["history", "commit", "commits", "log", "blame", "reflog", "cherry-pick", "revert", "reset", "rebase", "merge", "bisect"] },
   stashes: { domain: "local-git", label: "Stashes", terms: ["stash", "stashes", "shelve", "save changes temporarily"] },
@@ -108,7 +108,7 @@ function parseModelIntent(value: unknown, request: string): InterpretedIntent | 
   if (!kinds.includes(input.kind as InterpretedIntent["kind"]) || !domains.includes(input.domain as IntentDomain)) return null;
   const clarification = typeof input.clarificationQuestion === "string" ? input.clarificationQuestion.slice(0, 500) : null;
   if (input.kind === "clarification" && !clarification) return null;
-  if (input.kind !== "unsupported" && input.kind !== "clarification" && !destination) return null;
+  if (input.kind !== "unsupported" && input.kind !== "clarification" && !destination) return null;\n  if (destination && DESTINATIONS[destination].domain !== input.domain) return null;
   const confidence = typeof input.confidence === "number" && Number.isFinite(input.confidence)
     ? Math.max(0, Math.min(1, input.confidence)) : 0.5;
   return result({
