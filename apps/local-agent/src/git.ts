@@ -308,18 +308,33 @@ function validateDiffPath(path: unknown): string | null {
 export async function getRepositoryDiff(
   requestedPath: string,
   requestedFilePath: unknown,
-  requestedScope: unknown
+  requestedScope: unknown,
+  requestedCommitHash?: unknown
 ): Promise<GitDiff> {
   const root = await resolveRepositoryRoot(requestedPath);
   const path = validateDiffPath(requestedFilePath);
-  const scope = requestedScope === "staged" ? "staged" : requestedScope === undefined || requestedScope === "working" ? "working" : null;
+  const scope = requestedScope === "staged" || requestedScope === "commit"
+    ? requestedScope
+    : requestedScope === undefined || requestedScope === "working"
+      ? "working"
+      : null;
   if (!scope) {
-    throw new GitIntegrationError("INVALID_DIFF_SCOPE", "Diff scope must be either working or staged.", 400);
+    throw new GitIntegrationError("INVALID_DIFF_SCOPE", "Diff scope must be working, staged, or commit.", 400);
   }
 
-  const baseArgs = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
-  if (scope === "staged") baseArgs.push("--cached");
-  if (path) baseArgs.push("--", `:(literal)${path}`);
+  let baseArgs: string[];
+  let commitHash: string | null = null;
+  if (scope === "commit") {
+    if (typeof requestedCommitHash !== "string" || !/^[0-9a-f]{7,40}$/i.test(requestedCommitHash)) {
+      throw new GitIntegrationError("INVALID_COMMIT_HASH", "Select a valid commit hash.", 400);
+    }
+    commitHash = requestedCommitHash;
+    baseArgs = ["show", "--format=", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", commitHash];
+  } else {
+    baseArgs = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
+    if (scope === "staged") baseArgs.push("--cached");
+  }
+  if (path) baseArgs.push("--", \`:(literal)\${path}\`);
 
   const [patchResult, statResult] = await Promise.all([
     runGit([...baseArgs, "--unified=3"], root),
@@ -333,5 +348,5 @@ export async function getRepositoryDiff(
     deletions += Number(removed) || 0;
   }
 
-  return { path, scope, patch: patchResult.stdout, additions, deletions };
+  return { path, scope, commitHash, patch: patchResult.stdout, additions, deletions };
 }
