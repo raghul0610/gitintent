@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AppShell } from "./app-shell";
 
@@ -17,6 +17,15 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Branches" }));
     expect(screen.getByRole("heading", { name: "Branches", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("Inspect local and remote branch context.")).toBeInTheDocument();
+  });
+
+  it("supports mobile navigation and closes it after section selection", () => {
+    render(<AppShell />);
+    fireEvent.click(screen.getByRole("button", { name: "Open mobile workspace navigation" }));
+    const mobileNavigation = screen.getByRole("navigation", { name: "Mobile workspace sections" });
+    fireEvent.click(within(mobileNavigation).getByRole("button", { name: "History" }));
+    expect(screen.getByRole("heading", { name: "History", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Mobile workspace sections" })).not.toBeInTheDocument();
   });
 
   it("can hide and restore the intent assistant on wide layouts", () => {
