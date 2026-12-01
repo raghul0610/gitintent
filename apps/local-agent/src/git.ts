@@ -177,7 +177,7 @@ export async function inspectRepositoryStatus(requestedPath: string): Promise<Re
 
 function parseNullDelimitedRecords(output: string, fieldCount: number): string[][] {
   return output
-    .split("\\n")
+    .split("\n")
     .filter((line) => line.length > 0)
     .map((line) => {
       const fields = line.split("\\0");
@@ -206,8 +206,8 @@ export async function listRepositoryBranches(requestedPath: string): Promise<Git
       current: head === "*",
       commit,
       upstream: upstream || null,
-      ahead: Number(tracking.match(/ahead (\\d+)/)?.[1] ?? 0),
-      behind: Number(tracking.match(/behind (\\d+)/)?.[1] ?? 0)
+      ahead: Number(tracking.match(/ahead (\d+)/)?.[1] ?? 0),
+      behind: Number(tracking.match(/behind (\d+)/)?.[1] ?? 0)
     }));
 }
 
@@ -225,8 +225,8 @@ export async function listRepositoryCommits(requestedPath: string, requestedLimi
     String(limit)
   ], root);
 
-  return result.stdout.split("\\n").filter(Boolean).map((line) => {
-    const [hash, shortHash, parents, author, authoredAt, subject, decorations] = line.split("\\x1f");
+  return result.stdout.split("\n").filter(Boolean).map((line) => {
+    const [hash, shortHash, parents, author, authoredAt, subject, decorations] = line.split("\x1f");
     if (!hash || !shortHash || !author || !authoredAt) {
       throw new GitIntegrationError("GIT_OUTPUT_INVALID", "Git returned commit history in an unexpected format.", 500);
     }
@@ -259,13 +259,13 @@ function sanitizeRemoteUrl(value: string): string {
   } catch {
     const scpLike = value.match(/^(?:[^@]+@)?([^:]+):(.+)$/);
     if (scpLike) return `${scpLike[1]}/${scpLike[2]}`;
-    return value.replace(/\\?.*$/, "").replace(/#.*$/, "");
+    return value.replace(/\?.*$/, "").replace(/#.*$/, "");
   }
 }
 
 export async function listRepositoryRemotes(requestedPath: string): Promise<GitRemote[]> {
   const root = await resolveRepositoryRoot(requestedPath);
-  const names = (await runGit(["remote"], root)).stdout.split("\\n").filter(Boolean);
+  const names = (await runGit(["remote"], root)).stdout.split("\n").filter(Boolean);
   return Promise.all(names.map(async (name) => {
     const result = await runGit(["remote", "get-url", name], root);
     return { name, url: sanitizeRemoteUrl(result.stdout.trim()) };
@@ -294,11 +294,11 @@ function validateDiffPath(path: unknown): string | null {
     typeof path !== "string" ||
     path.length > 1024 ||
     path.startsWith("/") ||
-    path.includes("\\\\") ||
-    path.includes("\\0") ||
+    path.includes("\\") ||
+    path.includes("\0") ||
     path.split("/").some((segment) => segment === ".." || segment === "." || segment === "") ||
     /^[A-Za-z]:/.test(path) ||
-    /[\\x00-\\x1f\\x7f]/.test(path)
+    /[\\x00-\x1f\\x7f]/.test(path)
   ) {
     throw new GitIntegrationError("INVALID_DIFF_PATH", "Select a valid repository-relative file path.", 400);
   }
@@ -327,8 +327,8 @@ export async function getRepositoryDiff(
   ]);
   let additions = 0;
   let deletions = 0;
-  for (const line of statResult.stdout.split("\\n").filter(Boolean)) {
-    const [added, removed] = line.split("\\t");
+  for (const line of statResult.stdout.split("\n").filter(Boolean)) {
+    const [added, removed] = line.split("\t");
     additions += Number(added) || 0;
     deletions += Number(removed) || 0;
   }
