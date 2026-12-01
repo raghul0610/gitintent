@@ -1,4 +1,4 @@
-import type { LocalAgentHealth, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { GitBranch, GitCommit, GitDiff, GitRemote, GitStash, GitTag, LocalAgentHealth, RepositoryStatus } from "@gitintent/shared-contracts";
 
 const LOCAL_AGENT_BASE_URL = "http://127.0.0.1:4317";
 
@@ -69,4 +69,59 @@ export async function refreshLocalRepository(path: string, token: string): Promi
     body: { path }
   });
   return result.repository;
+}
+
+
+export async function fetchRepositoryBranches(path: string, token: string): Promise<GitBranch[]> {
+  const result = await request<{ branches: GitBranch[] }>("/v1/repositories/branches", {
+    token,
+    body: { path }
+  });
+  return result.branches;
+}
+
+export async function fetchRepositoryCommits(path: string, token: string, limit = 50): Promise<GitCommit[]> {
+  const result = await request<{ commits: GitCommit[] }>("/v1/repositories/commits", {
+    token,
+    body: { path, limit }
+  });
+  return result.commits;
+}
+
+export async function fetchRepositoryDiff(
+  path: string,
+  token: string,
+  scope: GitDiff["scope"],
+  filePath: string | null = null,
+  commitHash?: string
+): Promise<GitDiff> {
+  const result = await request<{ diff: GitDiff }>("/v1/repositories/diff", {
+    token,
+    body: { path, scope, filePath, commitHash }
+  });
+  return result.diff;
+}
+
+export async function fetchRepositoryStashes(path: string, token: string): Promise<GitStash[]> {
+  const result = await request<{ stashes: GitStash[] }>("/v1/repositories/stashes", {
+    token,
+    body: { path }
+  });
+  return result.stashes;
+}
+
+export async function fetchRepositoryRemotes(path: string, token: string): Promise<GitRemote[]> {
+  const result = await request<{ remotes: GitRemote[] }>("/v1/repositories/remotes", {
+    token,
+    body: { path }
+  });
+  return result.remotes;
+}
+
+export async function fetchRepositoryTags(path: string, token: string): Promise<GitTag[]> {
+  const result = await request<{ tags: GitTag[] }>("/v1/repositories/tags", {
+    token,
+    body: { path }
+  });
+  return result.tags;
 }
