@@ -100,3 +100,19 @@ After connecting a repository, the workspace exposes read-only navigation for:
 The local agent exposes authenticated POST endpoints under `/v1/repositories` for these views. Diff paths are repository-relative literal pathspecs and are validated before Git is invoked. Remote URLs are sanitized before being returned to the browser so embedded credentials and query strings are not exposed.
 
 Phase 4 remains read-only. Checkout, branch creation/deletion, stash apply/pop/drop, fetch/pull/push, tag mutation, and all other state-changing Git operations are reserved for the validated and approval-gated operation layer in later phases.
+
+
+## Core Git operations (Phase 5)
+
+The **Operations** workspace supports stage-all, unstage-all, commit, local branch creation/switching/safe deletion, and stash save/apply/pop/drop.
+
+Every write follows a two-step flow:
+
+1. The local agent validates the typed operation and creates a short-lived plan bound to the repository path, HEAD, current branch and working-tree status.
+2. The user reviews the summary, risk and warnings, then explicitly approves execution. The agent rechecks the repository fingerprint before invoking a fixed Git argument list and verifies the resulting state.
+
+Plans expire after two minutes, are held in local-agent memory, and are single-use. If repository state changes after preview, execution is rejected and a new plan is required. The agent does not accept shell commands or LLM-generated command strings.
+
+Branch deletion uses Git's non-force safety check. Branch switching and stash application require a clean working tree. Commit hooks configured by the repository may run as part of an approved commit.
+
+Remote fetch/pull/push, merge conflict resolution, tag mutation and GitHub-side actions are not included in this phase. They require separately designed remote authorization, conflict handling and recovery behavior.
