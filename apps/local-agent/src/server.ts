@@ -4,7 +4,8 @@ import { discoverRepository, getGitVersion, GitIntegrationError, inspectReposito
 import { isAllowedOrigin, isLoopbackHost, isValidPairingToken } from "./security.js";
 
 const AGENT_VERSION = "0.1.0";
-const MAX_BODY_BYTES = 16 * 1024;\nconst REPOSITORY_ENDPOINTS = ["/v1/repositories/discover", "/v1/repositories/status", "/v1/repositories/branches", "/v1/repositories/commits", "/v1/repositories/diff", "/v1/repositories/stashes", "/v1/repositories/remotes", "/v1/repositories/tags"];
+const MAX_BODY_BYTES = 16 * 1024;
+const REPOSITORY_ENDPOINTS = ["/v1/repositories/discover", "/v1/repositories/status", "/v1/repositories/branches", "/v1/repositories/commits", "/v1/repositories/diff", "/v1/repositories/stashes", "/v1/repositories/remotes", "/v1/repositories/tags"];
 
 interface LocalAgentOptions {
   token: string;
