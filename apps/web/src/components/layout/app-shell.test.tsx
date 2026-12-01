@@ -11,7 +11,7 @@ describe("AppShell", () => {
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
-    expect(screen.getByText("Connect a repository to get started")).toBeInTheDocument();
+    expect(screen.getByText("Connect a local repository to get started")).toBeInTheDocument();
   });
 
   it("switches the active workspace section", () => {
