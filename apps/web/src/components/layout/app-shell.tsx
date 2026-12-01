@@ -3,13 +3,16 @@ import type { RepositoryStatus } from "@gitintent/shared-contracts";
 import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository } from "../../features/repositories";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags";
 
 const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; description: string }> = [
   { id: "overview", label: "Overview", icon: "folder", description: "Your repository workspace at a glance." },
   { id: "changes", label: "Changes", icon: "fileDiff", description: "Review modified, staged, and untracked files." },
   { id: "branches", label: "Branches", icon: "branch", description: "Inspect local and remote branch context." },
-  { id: "history", label: "History", icon: "history", description: "Explore commits and repository activity." }
+  { id: "history", label: "History", icon: "history", description: "Explore the commit graph and inspect commit diffs." },
+  { id: "stashes", label: "Stashes", icon: "archive", description: "Review saved working-tree snapshots." },
+  { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
+  { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." }
 ];
 
 function Brand() {
@@ -73,11 +76,19 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
           />
           <Brand />
           <span className="hidden h-6 w-px bg-line md:block" />
-          <div className="hidden min-w-0 items-center gap-2 text-xs text-ink-muted md:flex">
-            <span>Workspace</span>
-            <Icon name="chevronRight" size="sm" />
-            <span className="truncate text-ink-secondary">{activeItem.label}</span>
-          </div>
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 md:block">
+            <ol className="flex items-center gap-2 text-xs text-ink-muted">
+              <li>Workspace</li>
+              {repository ? (
+                <>
+                  <li><Icon name="chevronRight" size="sm" /></li>
+                  <li className="max-w-32 truncate">{repository.name}</li>
+                </>
+              ) : null}
+              <li><Icon name="chevronRight" size="sm" /></li>
+              <li className="truncate text-ink-secondary">{activeItem.label}</li>
+            </ol>
+          </nav>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -178,6 +189,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
             {repository ? (
               <RepositoryWorkspace
                 repository={repository}
+                agentToken={agentToken ?? ""}
                 section={activeSection}
                 refreshing={refreshing}
                 refreshError={refreshError}
@@ -226,14 +238,14 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                   id="intent-input"
                   disabled
                   rows={4}
-                  placeholder="Connect a repository before describing an intent..."
+                  placeholder="Intent understanding is being implemented in Phase 6..."
                   className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink-muted placeholder:text-ink-muted disabled:cursor-not-allowed disabled:opacity-70"
                 />
                 <Button className="mt-2 w-full" disabled>
                   <Icon name="sparkles" size="sm" />
                   Generate plan
                 </Button>
-                <p className="mt-2 text-center text-[11px] text-ink-muted">Intent planning will be enabled after repository integration.</p>
+                <p className="mt-2 text-center text-[11px] text-ink-muted">Structured intent understanding and plan generation are part of Phase 6.</p>
               </div>
             </div>
           </aside>
