@@ -261,7 +261,7 @@ function HistoryView({ path, token }: { path: string; token: string }) {
 
   const graph = useMemo(() => {
     const pendingLanes = new Map<string, number>();
-    const commitIndexes = new Map(commits.map((commit, index) => [commit.hash, index]));
+    const commitIndexes = new Map<string, number>(commits.map((commit, index): [string, number] => [commit.hash, index]));
     const laneColors = ["#ff8a24", "#e5b34b", "#69b6a1", "#e07862", "#9b9b9b"];
     let nextLane = 0;
 
