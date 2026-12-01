@@ -1,0 +1,93 @@
+import {
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Bot,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  Code2,
+  Copy,
+  FileDiff,
+  FolderGit2,
+  GitBranch,
+  GitCommit,
+  GitMerge,
+  History,
+  Info,
+  Maximize2,
+  Minimize2,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Undo2,
+  Redo2,
+  X,
+  type LucideIcon
+} from "lucide-react";
+
+export const ICONS = {
+  alert: AlertCircle,
+  archive: Archive,
+  assistant: Bot,
+  branch: GitBranch,
+  check: Check,
+  chevronDown: ChevronDown,
+  chevronLeft: ChevronLeft,
+  chevronRight: ChevronRight,
+  clock: Clock3,
+  code: Code2,
+  copy: Copy,
+  delete: Trash2,
+  error: AlertCircle,
+  expand: Maximize2,
+  fileDiff: FileDiff,
+  folder: FolderGit2,
+  help: CircleHelp,
+  history: History,
+  info: Info,
+  merge: GitMerge,
+  minimize: Minimize2,
+  more: MoreHorizontal,
+  plus: Plus,
+  pull: ArrowDownToLine,
+  push: ArrowUpFromLine,
+  redo: Redo2,
+  refresh: RefreshCw,
+  search: Search,
+  settings: Settings,
+  shield: ShieldCheck,
+  sparkles: Sparkles,
+  success: CheckCircle2,
+  undo: Undo2,
+  warning: AlertTriangle,
+  close: X,
+  commit: GitCommit
+} satisfies Record<string, LucideIcon>;
+
+export type IconName = keyof typeof ICONS;
+
+interface IconProps {
+  name: IconName;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+  strokeWidth?: number;
+}
+
+const iconSizes = { sm: 14, md: 16, lg: 20 } as const;
+
+export function Icon({ name, size = "md", className, strokeWidth = 1.8 }: IconProps) {
+  const Component = ICONS[name];
+  return <Component size={iconSizes[size]} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
+}
