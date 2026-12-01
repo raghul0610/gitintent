@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   GitBranch,
   GitCommit,
@@ -259,6 +259,45 @@ function HistoryView({ path, token }: { path: string; token: string }) {
   const [error, setError] = useState<string | null>(null);
   const selectedCommit = commits.find((commit) => commit.hash === selectedHash) ?? null;
 
+  const graph = useMemo(() => {
+    const pendingLanes = new Map<string, number>();
+    const commitIndexes = new Map(commits.map((commit, index) => [commit.hash, index]));
+    const laneColors = ["#ff8a24", "#e5b34b", "#69b6a1", "#e07862", "#9b9b9b"];
+    let nextLane = 0;
+
+    const rows = commits.map((commit) => {
+      const lane = pendingLanes.get(commit.hash) ?? nextLane++;
+      pendingLanes.delete(commit.hash);
+
+      const parentLanes = commit.parents.map((parent, parentIndex) => {
+        const existingLane = pendingLanes.get(parent);
+        if (existingLane !== undefined) return existingLane;
+        const parentLane = parentIndex === 0 ? lane : nextLane++;
+        pendingLanes.set(parent, parentLane);
+        return parentLane;
+      });
+
+      return { lane, parentLanes };
+    });
+
+    const edges = commits.flatMap((commit, index) =>
+      commit.parents.flatMap((parent, parentIndex) => {
+        const targetIndex = commitIndexes.get(parent);
+        if (targetIndex === undefined || targetIndex <= index) return [];
+        return [{
+          fromIndex: index,
+          toIndex: targetIndex,
+          fromLane: rows[index].lane,
+          toLane: rows[index].parentLanes[parentIndex],
+          color: laneColors[rows[index].parentLanes[parentIndex] % laneColors.length]
+        }];
+      })
+    );
+
+    const maxLane = Math.max(0, ...rows.map((row) => row.lane), ...rows.flatMap((row) => row.parentLanes));
+    return { rows, edges, width: Math.max(42, (maxLane + 1) * 20 + 18), height: commits.length * 76, laneColors };
+  }, [commits]);
+
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -282,6 +321,7 @@ function HistoryView({ path, token }: { path: string; token: string }) {
     }
     let active = true;
     setDiffLoading(true);
+    setError(null);
     fetchRepositoryDiff(path, token, "commit", null, selectedHash)
       .then((result) => { if (active) setDiff(result); })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load commit diff."); })
@@ -290,45 +330,99 @@ function HistoryView({ path, token }: { path: string; token: string }) {
   }, [path, token, selectedHash]);
 
   return (
-    <div className="grid min-w-0 gap-4 2xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
-      <Surface className="min-w-0 p-4 sm:p-5">
+    <div className="grid min-w-0 gap-4 2xl:grid-cols-[minmax(19rem,0.9fr)_minmax(0,1.1fr)]">
+      <Surface className="min-w-0 overflow-hidden p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold">Commit graph</h2>
-            <p className="mt-1 text-xs text-ink-muted">All reachable local and remote refs · latest 75 commits</p>
+            <p className="mt-1 text-xs text-ink-muted">Branch topology · latest 75 commits</p>
           </div>
           <Badge>{commits.length}</Badge>
         </div>
         {loading ? <p className="py-8 text-center text-xs text-ink-muted">Loading history…</p> : null}
         {error ? <p role="alert" className="py-3 text-xs text-danger">{error}</p> : null}
         {!loading && commits.length === 0 ? <p className="py-8 text-center text-sm text-ink-muted">No commits found in this repository.</p> : null}
-        <div className="relative">
-          {commits.map((commit) => (
-            <button
-              key={commit.hash}
-              type="button"
-              onClick={() => setSelectedHash(commit.hash)}
-              aria-pressed={selectedHash === commit.hash}
-              className={"relative flex w-full gap-3 border-b border-line/70 py-3 text-left last:border-0 hover:bg-surface-hover/60 " + (selectedHash === commit.hash ? "bg-accent/5" : "")}
-            >
-              <span className="relative flex w-5 shrink-0 justify-center">
-                <span className="absolute bottom-0 top-0 w-px bg-line" />
-                <span className={"relative mt-1 h-2.5 w-2.5 rounded-full border-2 " + (selectedHash === commit.hash ? "border-accent bg-accent" : "border-ink-muted bg-surface")} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-medium text-ink">{commit.subject}</span>
-                <span className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-ink-muted">
-                  <span className="font-mono">{commit.shortHash}</span>
-                  <span>{commit.author}</span>
-                  <span>{new Date(commit.authoredAt).toLocaleDateString()}</span>
-                </span>
-                {commit.refs.length ? (
-                  <span className="mt-2 flex flex-wrap gap-1">{commit.refs.map((ref) => <Badge key={ref} tone="accent">{ref}</Badge>)}</span>
-                ) : null}
-              </span>
-            </button>
-          ))}
-        </div>
+        {!loading && commits.length > 0 ? (
+          <div className="relative overflow-x-auto">
+            <div className="relative min-w-max" style={{ minHeight: graph.height }}>
+              <svg
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 top-0 z-0 overflow-visible"
+                width={graph.width}
+                height={graph.height}
+                viewBox={\`0 0 \${graph.width} \${graph.height}\`}
+              >
+                {graph.edges.map((edge, index) => {
+                  const x1 = edge.fromLane * 20 + 9;
+                  const x2 = edge.toLane * 20 + 9;
+                  const y1 = edge.fromIndex * 76 + 38;
+                  const y2 = edge.toIndex * 76 + 38;
+                  const middleY = (y1 + y2) / 2;
+                  return (
+                    <path
+                      key={\`\${edge.fromIndex}-\${edge.toIndex}-\${index}\`}
+                      d={\`M \${x1} \${y1} C \${x1} \${middleY}, \${x2} \${middleY}, \${x2} \${y2}\`}
+                      fill="none"
+                      stroke={edge.color}
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      opacity="0.9"
+                    />
+                  );
+                })}
+                {graph.rows.map((row, index) => (
+                  <circle
+                    key={commits[index].hash}
+                    cx={row.lane * 20 + 9}
+                    cy={index * 76 + 38}
+                    r={selectedHash === commits[index].hash ? 5.5 : 4.5}
+                    fill={graph.laneColors[row.lane % graph.laneColors.length]}
+                    stroke="#111111"
+                    strokeWidth="2"
+                  />
+                ))}
+              </svg>
+
+              {commits.map((commit, index) => {
+                const lane = graph.rows[index].lane;
+                const laneColor = graph.laneColors[lane % graph.laneColors.length];
+                return (
+                  <button
+                    key={commit.hash}
+                    type="button"
+                    onClick={() => setSelectedHash(commit.hash)}
+                    aria-pressed={selectedHash === commit.hash}
+                    className={"relative z-10 flex h-[76px] w-full items-center border-b border-line/60 text-left transition-colors last:border-0 hover:bg-surface-hover/50 " + (selectedHash === commit.hash ? "bg-accent/5" : "")}
+                    style={{ paddingLeft: graph.width + 12 }}
+                  >
+                    <span className="min-w-0 flex-1 pr-3">
+                      <span className="block truncate text-xs font-medium text-ink">{commit.subject}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-ink-muted">
+                        <span className="font-mono">{commit.shortHash}</span>
+                        <span>{commit.author}</span>
+                        <span>{new Date(commit.authoredAt).toLocaleDateString()}</span>
+                      </span>
+                      {commit.refs.length ? (
+                        <span className="mt-1.5 flex flex-wrap gap-1">
+                          {commit.refs.map((ref) => (
+                            <span
+                              key={ref}
+                              className="rounded border px-1.5 py-0.5 font-mono text-[9px] leading-3"
+                              style={{ color: laneColor, borderColor: laneColor + "66", backgroundColor: laneColor + "16" }}
+                            >
+                              {ref}
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
+                    </span>
+                    {selectedHash === commit.hash ? <span className="mr-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
       </Surface>
 
       <Surface className="min-w-0 p-4 sm:p-5">
