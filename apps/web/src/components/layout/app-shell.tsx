@@ -3,7 +3,7 @@ import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-cont
 import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository, interpretRepositoryIntent } from "../../features/repositories";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "pull-requests";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "pull-requests" | "issues" | "releases" | "actions";
 
 const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; description: string }> = [
   { id: "overview", label: "Overview", icon: "folder", description: "Your repository workspace at a glance." },
@@ -13,7 +13,7 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "stashes", label: "Stashes", icon: "archive", description: "Review saved working-tree snapshots." },
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
   { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
-  { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },\n  { id: "pull-requests", label: "Pull requests", icon: "gitPullRequest", description: "Navigate GitHub pull-request workflows. GitHub authorization is introduced in Phase 8." }
+  { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },\n  { id: "pull-requests", label: "Pull requests", icon: "gitPullRequest", description: "Navigate GitHub pull-request workflows. GitHub authorization is introduced in Phase 8." },\n  { id: "issues", label: "Issues", icon: "circleDot", description: "Navigate GitHub issue workflows. GitHub authorization is introduced in Phase 8." },\n  { id: "releases", label: "Releases", icon: "tag", description: "Navigate GitHub release workflows. GitHub authorization is introduced in Phase 8." },\n  { id: "actions", label: "Actions", icon: "workflow", description: "Navigate GitHub Actions workflows. GitHub authorization is introduced in Phase 8." }
 ];
 
 function Brand() {
