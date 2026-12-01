@@ -68,6 +68,18 @@ describe("approval-gated Git operations", () => {
     expect(git(["diff", "--cached", "--name-only"])).toBe("");
   });
 
+  it("invalidates an unstage plan when staged content changes with the same status", async () => {
+    await writeFile(join(repositoryPath, "tracked.txt"), "first staged edit\n");
+    git(["add", "tracked.txt"]);
+    const plan = await planRepositoryOperation(repositoryPath, { type: "unstage-all" });
+    const beforeStatus = git(["status", "--porcelain"]);
+    await writeFile(join(repositoryPath, "tracked.txt"), "second staged edit\n");
+    git(["add", "tracked.txt"]);
+    expect(git(["status", "--porcelain"])).toBe(beforeStatus);
+    await expect(executeRepositoryOperation(repositoryPath, plan.id, true))
+      .rejects.toMatchObject({ code: "REPOSITORY_STATE_CHANGED" });
+  });
+
   it("stages, commits, creates, switches and safely deletes branches", async () => {
     await writeFile(join(repositoryPath, "new.txt"), "commit this\n");
     await approve({ type: "stage-all" });
