@@ -2,20 +2,33 @@
   color-scheme: dark;
 
   --color-background: #17191d;
+  --color-background-rgb: 23 25 29;
   --color-surface-1: #1e2126;
+  --color-surface-1-rgb: 30 33 38;
   --color-surface-2: #262a31;
+  --color-surface-2-rgb: 38 42 49;
   --color-surface-3: #2d323a;
+  --color-surface-3-rgb: 45 50 58;
   --color-border: #383d47;
+  --color-border-rgb: 56 61 71;
 
   --color-text-primary: #f2f1f6;
+  --color-text-primary-rgb: 242 241 246;
   --color-text-secondary: #a6a7b0;
+  --color-text-secondary-rgb: 166 167 176;
   --color-text-muted: #747984;
+  --color-text-muted-rgb: 116 121 132;
 
   --color-accent: #b9a0ff;
+  --color-accent-rgb: 185 160 255;
   --color-success: #73c99a;
+  --color-success-rgb: 115 201 154;
   --color-warning: #e9b96e;
+  --color-warning-rgb: 233 185 110;
   --color-danger: #e77f88;
+  --color-danger-rgb: 231 127 136;
   --color-info: #82b8e8;
+  --color-info-rgb: 130 184 232;
 
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
