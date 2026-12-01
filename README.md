@@ -86,3 +86,17 @@ If you use a deployed web origin, add its exact origin to `GITINTENT_ALLOWED_ORI
 - Phase 3 endpoints are read-only: repository discovery, current branch/HEAD metadata, upstream ahead/behind counts, and porcelain working-tree status.
 - No file contents are read or uploaded. Repository paths and Git status metadata are returned to the browser after the user selects a folder.
 - Git write operations are not available in this phase.
+
+
+## Git workspace navigation (Phase 4)
+
+After connecting a repository, the workspace exposes read-only navigation for:
+
+- Local and remote branches, current branch, upstream tracking, and ahead/behind counts.
+- Commit history across reachable refs, including parent hashes and ref decorations for graph rendering.
+- Working-tree and staged file diffs, plus selected commit diffs.
+- Stash entries, configured remotes, and tags.
+
+The local agent exposes authenticated POST endpoints under `/v1/repositories` for these views. Diff paths are repository-relative literal pathspecs and are validated before Git is invoked. Remote URLs are sanitized before being returned to the browser so embedded credentials and query strings are not exposed.
+
+Phase 4 remains read-only. Checkout, branch creation/deletion, stash apply/pop/drop, fetch/pull/push, tag mutation, and all other state-changing Git operations are reserved for the validated and approval-gated operation layer in later phases.
