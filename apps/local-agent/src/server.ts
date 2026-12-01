@@ -113,11 +113,6 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
       }
 
       const body = await readJsonBody(request);
-      if (typeof body.path !== "string") {
-        sendJson(response, 400, { error: { code: "REPOSITORY_PATH_REQUIRED", message: "A repository folder path is required." } });
-        return;
-      }
-
       if (pathname === "/v1/intent/interpret") {
         if (typeof body.request !== "string") {
           throw new GitIntegrationError("INTENT_REQUEST_REQUIRED", "A natural-language request is required.", 400);
@@ -125,6 +120,11 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
         sendJson(response, 200, {
           intent: await interpretIntent(body.request, options.intentProvider)
         });
+        return;
+      }
+
+      if (typeof body.path !== "string") {
+        sendJson(response, 400, { error: { code: "REPOSITORY_PATH_REQUIRED", message: "A repository folder path is required." } });
         return;
       }
 
