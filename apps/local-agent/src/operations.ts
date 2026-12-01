@@ -105,9 +105,11 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
   const cwd = snapshot.path;
   switch (operation.type) {
     case "stage-all":
+      if (status.counts.conflicted) throw new GitIntegrationError("UNRESOLVED_CONFLICTS", "Resolve merge conflicts before staging all changes.", 409);
       if (!status.changes.some((change) => change.worktreeStatus !== " " || change.kind === "untracked")) throw new GitIntegrationError("NO_UNSTAGED_CHANGES", "There are no unstaged or untracked changes to stage.", 409);
       return { summary: "Stage all " + status.changes.length + " working-tree change(s)", risk: "low", warnings: ["Stages all modified, deleted and untracked files."] };
     case "unstage-all":
+      if (status.counts.conflicted) throw new GitIntegrationError("UNRESOLVED_CONFLICTS", "Resolve merge conflicts before changing the index.", 409);
       if (!status.counts.staged) throw new GitIntegrationError("NO_STAGED_CHANGES", "There are no staged changes to unstage.", 409);
       return { summary: "Unstage all " + status.counts.staged + " staged change(s)", risk: "low", warnings: ["Only the Git index changes; working-tree file contents are preserved."] };
     case "commit":
@@ -133,6 +135,7 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
       if (snapshot.branch === operation.name) throw new GitIntegrationError("CANNOT_DELETE_CURRENT_BRANCH", "Switch to another branch before deleting the current branch.", 409);
       return { summary: "Delete local branch " + operation.name, risk: "high", warnings: ["Git refuses deletion when the branch contains unmerged commits. Force-delete is not available."] };
     case "stash-save":
+      if (status.counts.conflicted) throw new GitIntegrationError("UNRESOLVED_CONFLICTS", "Resolve merge conflicts before stashing changes.", 409);
       if (!status.changes.length) throw new GitIntegrationError("NO_CHANGES_TO_STASH", "There are no working-tree changes to stash.", 409);
       return { summary: "Stash " + status.changes.length + " working-tree change(s)", risk: "low", warnings: ["Includes untracked files and leaves the working tree clean."] };
     case "stash-apply":
