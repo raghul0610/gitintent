@@ -108,7 +108,8 @@ function parseModelIntent(value: unknown, request: string): InterpretedIntent | 
   if (!kinds.includes(input.kind as InterpretedIntent["kind"]) || !domains.includes(input.domain as IntentDomain)) return null;
   const clarification = typeof input.clarificationQuestion === "string" ? input.clarificationQuestion.slice(0, 500) : null;
   if (input.kind === "clarification" && !clarification) return null;
-  if (input.kind !== "unsupported" && input.kind !== "clarification" && !destination) return null;\n  if (destination && DESTINATIONS[destination].domain !== input.domain) return null;
+  if (input.kind !== "unsupported" && input.kind !== "clarification" && !destination) return null;
+  if (destination && DESTINATIONS[destination].domain !== input.domain) return null;
   const confidence = typeof input.confidence === "number" && Number.isFinite(input.confidence)
     ? Math.max(0, Math.min(1, input.confidence)) : 0.5;
   return result({
