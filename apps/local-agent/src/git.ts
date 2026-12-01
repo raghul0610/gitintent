@@ -255,10 +255,10 @@ export async function listRepositoryStashes(requestedPath: string): Promise<GitS
 function sanitizeRemoteUrl(value: string): string {
   try {
     const parsed = new URL(value);
-    return parsed.host + parsed.pathname.replace(/\\/$/, "");
+    return parsed.host + parsed.pathname.replace(/\/$/, "");
   } catch {
     const scpLike = value.match(/^(?:[^@]+@)?([^:]+):(.+)$/);
-    if (scpLike) return `${scpLike[1]}/${scpLike[2]}`;
+    if (scpLike) return \`${scpLike[1]}/${scpLike[2]}\`;
     return value.replace(/\?.*$/, "").replace(/#.*$/, "");
   }
 }
@@ -298,7 +298,7 @@ function validateDiffPath(path: unknown): string | null {
     path.includes("\0") ||
     path.split("/").some((segment) => segment === ".." || segment === "." || segment === "") ||
     /^[A-Za-z]:/.test(path) ||
-    /[\\x00-\x1f\\x7f]/.test(path)
+    /[\x00-\x1f\x7f]/.test(path)
   ) {
     throw new GitIntegrationError("INVALID_DIFF_PATH", "Select a valid repository-relative file path.", 400);
   }
