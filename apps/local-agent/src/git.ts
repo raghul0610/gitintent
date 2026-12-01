@@ -193,18 +193,16 @@ export async function listRepositoryBranches(requestedPath: string): Promise<Git
   const result = await runGit([
     "for-each-ref",
     "--sort=-committerdate",
-    "--format=%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(HEAD)%00%(upstream:track)",
+    "--format=%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(HEAD)%00%(upstream:track)%00%(refname)",
     "refs/heads",
     "refs/remotes"
   ], root);
 
-  return parseNullDelimitedRecords(result.stdout, 5)
+  return parseNullDelimitedRecords(result.stdout, 6)
     .filter(([name]) => !name.endsWith("/HEAD"))
-    .map(([name, commit, upstream, head, tracking]) => ({
+    .map(([name, commit, upstream, head, tracking, fullRef]) => ({
       name,
-      kind: name.startsWith("refs/remotes/") || (!name.startsWith("refs/heads/") && name.includes("/"))
-        ? "remote" as const
-        : "local" as const,
+      kind: fullRef.startsWith("refs/remotes/") ? "remote" as const : "local" as const,
       current: head === "*",
       commit,
       upstream: upstream || null,
