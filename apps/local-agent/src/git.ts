@@ -24,20 +24,24 @@ export class GitIntegrationError extends Error {
 }
 
 function runGit(args: string[], cwd?: string): Promise<GitCommandResult> {
+  const gitEnvironment: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of Object.keys(gitEnvironment)) {
+    if (key.toUpperCase().startsWith("GIT_")) delete gitEnvironment[key];
+  }
+  gitEnvironment.GIT_OPTIONAL_LOCKS = "0";
+  gitEnvironment.GIT_TERMINAL_PROMPT = "0";
+  gitEnvironment.GIT_CONFIG_NOSYSTEM = "1";
+
   return new Promise((resolve, reject) => {
     execFile(
       "git",
-      args,
+      ["-c", "core.fsmonitor=false", ...args],
       {
         cwd,
         windowsHide: true,
         timeout: 8_000,
         maxBuffer: 1024 * 1024,
-        env: {
-          ...process.env,
-          GIT_OPTIONAL_LOCKS: "0",
-          GIT_TERMINAL_PROMPT: "0"
-        }
+        env: gitEnvironment
       },
       (error, stdout, stderr) => {
         if (error) {
