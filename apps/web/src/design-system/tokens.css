@@ -1,16 +1,16 @@
 :root {
   color-scheme: dark;
 
-  --color-background: #17191d;
-  --color-background-rgb: 23 25 29;
-  --color-surface-1: #1e2126;
-  --color-surface-1-rgb: 30 33 38;
-  --color-surface-2: #262a31;
-  --color-surface-2-rgb: 38 42 49;
-  --color-surface-3: #2d323a;
-  --color-surface-3-rgb: 45 50 58;
-  --color-border: #383d47;
-  --color-border-rgb: 56 61 71;
+  --color-background: #090909;
+  --color-background-rgb: 9 9 9;
+  --color-surface-1: #111111;
+  --color-surface-1-rgb: 17 17 17;
+  --color-surface-2: #191919;
+  --color-surface-2-rgb: 25 25 25;
+  --color-surface-3: #242424;
+  --color-surface-3-rgb: 36 36 36;
+  --color-border: #33302c;
+  --color-border-rgb: 51 48 44;
 
   --color-text-primary: #f2f1f6;
   --color-text-primary-rgb: 242 241 246;
@@ -19,8 +19,8 @@
   --color-text-muted: #747984;
   --color-text-muted-rgb: 116 121 132;
 
-  --color-accent: #b9a0ff;
-  --color-accent-rgb: 185 160 255;
+  --color-accent: #ff8a24;
+  --color-accent-rgb: 255 138 36;
   --color-success: #73c99a;
   --color-success-rgb: 115 201 154;
   --color-warning: #e9b96e;
@@ -42,5 +42,5 @@
   --motion-slow: 260ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  --focus-ring: 0 0 0 3px rgb(185 160 255 / 22%);
+  --focus-ring: 0 0 0 3px rgb(255 138 36 / 24%);
 }
