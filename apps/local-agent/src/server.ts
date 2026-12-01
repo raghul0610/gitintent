@@ -137,7 +137,7 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
       }
       if (pathname === "/v1/repositories/diff") {
         sendJson(response, 200, {
-          diff: await getRepositoryDiff(body.path, body.filePath, body.scope)
+          diff: await getRepositoryDiff(body.path, body.filePath, body.scope, body.commitHash)
         });
         return;
       }
