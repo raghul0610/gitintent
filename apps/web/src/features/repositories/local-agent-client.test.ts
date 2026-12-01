@@ -5,16 +5,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function mockResponse(payload: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload
+  } as Response;
+}
+
 describe("local agent client", () => {
   it("reads local agent health", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetchMock = vi.fn().mockResolvedValue(mockResponse({
       status: "ok",
       service: "gitintent-local-agent",
       version: "0.1.0",
       gitAvailable: true,
       gitVersion: "git version 2.45.0",
       authenticationRequired: true
-    }), { status: 200 }));
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const health = await getLocalAgentHealth();
@@ -37,7 +45,7 @@ describe("local agent client", () => {
       changes: [],
       counts: { total: 0, staged: 0, unstaged: 0, untracked: 0, conflicted: 0 }
     };
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ repository }), { status: 200 }));
+    const fetchMock = vi.fn().mockResolvedValue(mockResponse({ repository }));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(discoverLocalRepository(repository.path, "pairing-token")).resolves.toEqual(repository);
@@ -52,9 +60,9 @@ describe("local agent client", () => {
   });
 
   it("returns structured local agent errors", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse({
       error: { code: "PAIRING_TOKEN_INVALID", message: "Pairing token is invalid." }
-    }), { status: 401 })));
+    }, 401)));
 
     await expect(discoverLocalRepository("C:\\work\\demo", "wrong-token")).rejects.toMatchObject({
       code: "PAIRING_TOKEN_INVALID",
