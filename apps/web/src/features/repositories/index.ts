@@ -9,5 +9,7 @@ export {
   fetchRepositoryDiff,
   fetchRepositoryStashes,
   fetchRepositoryRemotes,
-  fetchRepositoryTags
+  fetchRepositoryTags,
+  createRepositoryOperationPlan,
+  executeRepositoryOperation
 } from "./local-agent-client";
