@@ -350,7 +350,7 @@ function HistoryView({ path, token }: { path: string; token: string }) {
                 className="pointer-events-none absolute left-0 top-0 z-0 overflow-visible"
                 width={graph.width}
                 height={graph.height}
-                viewBox={\`0 0 \${graph.width} \${graph.height}\`}
+                viewBox={`0 0 ${graph.width} ${graph.height}`}
               >
                 {graph.edges.map((edge, index) => {
                   const x1 = edge.fromLane * 20 + 9;
@@ -360,8 +360,8 @@ function HistoryView({ path, token }: { path: string; token: string }) {
                   const middleY = (y1 + y2) / 2;
                   return (
                     <path
-                      key={\`\${edge.fromIndex}-\${edge.toIndex}-\${index}\`}
-                      d={\`M \${x1} \${y1} C \${x1} \${middleY}, \${x2} \${middleY}, \${x2} \${y2}\`}
+                      key={`${edge.fromIndex}-${edge.toIndex}-${index}`}
+                      d={`M ${x1} ${y1} C ${x1} ${middleY}, ${x2} ${middleY}, ${x2} ${y2}`}
                       fill="none"
                       stroke={edge.color}
                       strokeWidth="2.5"
