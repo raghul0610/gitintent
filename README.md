@@ -35,3 +35,54 @@ pnpm build
 Phase 1 establishes the monorepo, frontend foundation, design tokens, and reusable UI primitives. Repository integration, Supabase schema, authentication, Git execution, and GitHub authorization are intentionally not implemented in this phase.
 
 See [docs/architecture/implementation-phases.md](docs/architecture/implementation-phases.md) for the phased delivery plan.
+
+
+## Local repository integration (Phase 3)
+
+GitIntent uses a small local companion process to inspect repositories on your computer. The web application cannot read arbitrary local folders directly, and Supabase Edge Functions do not have access to your filesystem.
+
+### Requirements
+
+- Node.js 20 or later
+- pnpm 9.15.4
+- Git installed and available on PATH
+
+### Start the application
+
+Install workspace dependencies once:
+
+```bash
+pnpm install
+```
+
+Run the web application in one terminal:
+
+```bash
+pnpm dev
+```
+
+Run the local agent in a second terminal:
+
+```bash
+pnpm dev:agent
+```
+
+The agent listens only on `127.0.0.1:4317` by default and prints a one-time pairing token. Open the web application, choose **Connect repository**, paste the token, and enter the absolute path to a Git working-tree folder.
+
+### Local agent configuration
+
+- `GITINTENT_LOCAL_PORT`: loopback port; defaults to `4317`.
+- `GITINTENT_LOCAL_TOKEN`: optional pairing token override; must contain at least 32 characters. If omitted, a cryptographically random token is generated at startup.
+- `GITINTENT_ALLOWED_ORIGINS`: comma-separated exact browser origins. Defaults to `http://localhost:5173,http://127.0.0.1:5173`.
+
+If you use a deployed web origin, add its exact origin to `GITINTENT_ALLOWED_ORIGINS` before starting the local agent. Do not use wildcard origins.
+
+### Security boundary in Phase 3
+
+- The local agent binds exclusively to loopback; it does not listen on the LAN.
+- Browser requests must include an exact allowlisted Origin and a pairing token for repository endpoints.
+- Pairing tokens are held in application memory only and are not written to local storage.
+- Git is invoked with fixed argument arrays through `execFile`; no shell or LLM-generated command execution is exposed.
+- Phase 3 endpoints are read-only: repository discovery, current branch/HEAD metadata, upstream ahead/behind counts, and porcelain working-tree status.
+- No file contents are read or uploaded. Repository paths and Git status metadata are returned to the browser after the user selects a folder.
+- Git write operations are not available in this phase.
