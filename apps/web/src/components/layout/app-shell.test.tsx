@@ -1,0 +1,29 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { AppShell } from "./app-shell";
+
+describe("AppShell", () => {
+  it("renders the workspace landmarks and disconnected state", () => {
+    render(<AppShell />);
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
+    expect(screen.getByText("Connect a repository to get started")).toBeInTheDocument();
+  });
+
+  it("switches the active workspace section", () => {
+    render(<AppShell />);
+    fireEvent.click(screen.getByRole("button", { name: "Branches" }));
+    expect(screen.getByRole("heading", { name: "Branches", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("Inspect local and remote branch context.")).toBeInTheDocument();
+  });
+
+  it("can hide and restore the intent assistant on wide layouts", () => {
+    render(<AppShell />);
+    expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide intent assistant" }));
+    expect(screen.queryByRole("complementary", { name: "Intent assistant" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show intent assistant" }));
+    expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
+  });
+});
