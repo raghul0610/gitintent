@@ -131,3 +131,34 @@ export interface GitDiff {
   additions: number;
   deletions: number;
 }
+
+
+export type IntentDestination =
+  | "overview"
+  | "changes"
+  | "branches"
+  | "history"
+  | "stashes"
+  | "remotes"
+  | "tags"
+  | "operations"
+  | "pull-requests"
+  | "issues"
+  | "releases"
+  | "actions";
+
+export type IntentDomain = "local-git" | "github" | "general";
+export type IntentKind = "navigation" | "operation-request" | "information" | "clarification" | "unsupported";
+
+export interface InterpretedIntent {
+  kind: IntentKind;
+  domain: IntentDomain;
+  destination: IntentDestination | null;
+  capability: string;
+  normalizedRequest: string;
+  confidence: number;
+  requiresClarification: boolean;
+  clarificationQuestion: string | null;
+  explanation: string;
+  provider: "llm" | "rules";
+}
