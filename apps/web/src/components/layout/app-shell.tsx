@@ -3,7 +3,7 @@ import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-cont
 import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository, interpretRepositoryIntent } from "../../features/repositories";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "pull-requests" | "issues" | "releases" | "actions";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "github";
 
 const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; description: string }> = [
   { id: "overview", label: "Overview", icon: "folder", description: "Your repository workspace at a glance." },
@@ -14,10 +14,7 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
   { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
   { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },
-  { id: "pull-requests", label: "Pull requests", icon: "pull", description: "Navigate GitHub pull-request workflows. GitHub authorization is introduced in Phase 8." },
-  { id: "issues", label: "Issues", icon: "help", description: "Navigate GitHub issue workflows. GitHub authorization is introduced in Phase 8." },
-  { id: "releases", label: "Releases", icon: "tag", description: "Navigate GitHub release workflows. GitHub authorization is introduced in Phase 8." },
-  { id: "actions", label: "Actions", icon: "check", description: "Navigate GitHub Actions workflows. GitHub authorization is introduced in Phase 8." }
+  { id: "github", label: "GitHub", icon: "pull", description: "Explore pull requests, issues, releases and Actions." }
 ];
 
 function Brand() {
@@ -60,7 +57,8 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
     try {
       const interpreted = await interpretRepositoryIntent(requestText, agentToken ?? "");
       setIntentResult(interpreted);
-      if (interpreted.destination) setActiveSection(interpreted.destination);
+      if (interpreted.domain === "github") setActiveSection("github");
+      else if (interpreted.destination) setActiveSection(interpreted.destination);
     } catch (error) {
       setIntentError(error instanceof Error ? error.message : "Intent interpretation failed.");
     } finally {
@@ -217,6 +215,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                 repository={repository}
                 agentToken={agentToken ?? ""}
                 section={activeSection}
+                githubDestination={intentResult?.destination ?? null}
                 refreshing={refreshing}
                 refreshError={refreshError}
                 onRefresh={handleRefreshRepository}
