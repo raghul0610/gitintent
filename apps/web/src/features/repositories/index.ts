@@ -3,5 +3,11 @@ export { RepositoryWorkspace } from "./repository-workspace";
 export {
   discoverLocalRepository,
   getLocalAgentHealth,
-  refreshLocalRepository
+  refreshLocalRepository,
+  fetchRepositoryBranches,
+  fetchRepositoryCommits,
+  fetchRepositoryDiff,
+  fetchRepositoryStashes,
+  fetchRepositoryRemotes,
+  fetchRepositoryTags
 } from "./local-agent-client";
