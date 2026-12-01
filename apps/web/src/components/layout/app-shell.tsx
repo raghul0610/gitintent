@@ -39,6 +39,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
             icon="more"
             label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
             size="sm"
+            className="hidden sm:inline-flex"
             onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
           />
           <Brand />
@@ -65,6 +66,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
             label={assistantOpen ? "Hide intent assistant" : "Show intent assistant"}
             size="sm"
             aria-pressed={assistantOpen}
+            className="hidden xl:inline-flex"
             onClick={() => setAssistantOpen((open) => !open)}
           />
         </div>
