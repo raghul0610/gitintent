@@ -42,6 +42,18 @@
 
 
 
+## Phase 3 acceptance
+
+- A separate local companion process binds only to loopback and reports Git availability.
+- Browser requests are restricted by exact Origin allowlist and a cryptographically random pairing token.
+- Repository selection accepts an explicit absolute path; the agent resolves it to a canonical Git working-tree root.
+- Git is invoked with fixed argument arrays through `execFile`; no shell invocation or arbitrary command endpoint exists.
+- Repository inspection returns repository name/path, current branch, HEAD, clean/dirty state, changed-file statuses, and upstream ahead/behind counts.
+- Repository discovery and status inspection are read-only. No file contents are read or uploaded, and no Git write operations are exposed.
+- The web application can connect, display repository context, list working-tree changes, and refresh status.
+- Unit tests cover Git porcelain parsing, origin/host/token validation, and the browser API client.
+- GitHub Actions runs type checking, tests, and production builds for both the web app and local agent on every pull request, including stacked feature branches.
+
 ## Phase 4 acceptance
 
 - Branch navigation lists local and remote refs, current branch, commit, upstream and ahead/behind metadata.
@@ -54,15 +66,3 @@
 - No Git state-changing operations are introduced in this phase.
 - Tests cover temporary Git repositories, branch classification, commit parent relationships, diff path validation, stash/tag/remotes discovery, and remote credential redaction.
 - GitHub Actions runs type checking, tests and production builds for both applications on every pull request.
-
-## Phase 3 acceptance
-
-- A separate local companion process binds only to loopback and reports Git availability.
-- Browser requests are restricted by exact Origin allowlist and a cryptographically random pairing token.
-- Repository selection accepts an explicit absolute path; the agent resolves it to a canonical Git working-tree root.
-- Git is invoked with fixed argument arrays through `execFile`; no shell invocation or arbitrary command endpoint exists.
-- Repository inspection returns repository name/path, current branch, HEAD, clean/dirty state, changed-file statuses, and upstream ahead/behind counts.
-- Repository discovery and status inspection are read-only. No file contents are read or uploaded, and no Git write operations are exposed.
-- The web application can connect, display repository context, list working-tree changes, and refresh status.
-- Unit tests cover Git porcelain parsing, origin/host/token validation, and the browser API client.
-- GitHub Actions runs type checking, tests, and production builds for both the web app and local agent on every pull request, including stacked feature branches.
