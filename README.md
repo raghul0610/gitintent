@@ -116,3 +116,18 @@ Plans expire after two minutes, are held in local-agent memory, and are single-u
 Branch deletion uses Git's non-force safety check. Branch switching and stash application require a clean working tree. Commit hooks configured by the repository may run as part of an approved commit.
 
 Remote fetch/pull/push, merge conflict resolution, tag mutation and GitHub-side actions are not included in this phase. They require separately designed remote authorization, conflict handling and recovery behavior.
+
+
+## Intent understanding (Phase 6)
+
+The Intent Assistant routes natural-language requests across grouped Git and GitHub capabilities. It does not translate user text into shell commands. The local agent validates the returned intent against a fixed destination catalog.
+
+An optional OpenAI-compatible chat-completions provider can improve interpretation of less common or context-heavy requests. Configure these variables in the environment of the local-agent process before starting it:
+
+- `GITINTENT_LLM_BASE_URL`: provider API base URL, for example the provider's OpenAI-compatible `/v1` base.
+- `GITINTENT_LLM_API_KEY`: provider API key.
+- `GITINTENT_LLM_MODEL`: model identifier.
+
+When all three are present, the local agent sends the request to `{base URL}/chat/completions`. The key stays in the local agent and is never sent to the browser. If the provider is not configured or a request fails, GitIntent uses its deterministic local routing fallback.
+
+Phase 6 identifies and routes intents only. Mutations still require the Phase 7 validated plan and explicit approval flow. Pull requests, issues, releases, and Actions are navigable destinations, but their GitHub data and operations are reserved for Phase 8.
