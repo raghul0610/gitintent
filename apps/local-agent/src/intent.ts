@@ -73,7 +73,9 @@ function ruleBasedInterpretation(request: string): InterpretedIntent {
   });
 
   const destination = top.destination;
-  const isAction = /\b(create|delete|remove|switch|checkout|stage|unstage|commit|stash|apply|pop|drop|merge|rebase|reset|revert|undo|restore|resolve|cherry.pick|fetch|pull|push|publish|close|reopen|assign|review|approve)\b/.test(normalized);
+  const hasActionVerb = /\b(create|delete|remove|switch|checkout|stage|unstage|commit|stash|apply|pop|drop|merge|rebase|reset|revert|undo|restore|resolve|cherry.pick|fetch|pull|push|publish|close|reopen|assign|review|approve)\b/.test(normalized);
+  const isReadRequest = /\b(show|list|view|inspect|find|get|display|what|why|how|which|tell me)\b/.test(normalized);
+  const isAction = hasActionVerb && !isReadRequest;
   const isQuestion = /\b(what|why|how|show|list|view|inspect|explain|which|tell me)\b/.test(normalized);
   const ambiguous = second && second.score > 0 && second.score >= top.score * 0.8;
   if (ambiguous) return result({
