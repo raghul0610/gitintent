@@ -21,6 +21,13 @@ describe("AppShell", () => {
     expect(screen.getByText("Inspect local and remote branch context.")).toBeInTheDocument();
   });
 
+  it("exposes the Phase 4 repository navigation sections", () => {
+    render(<AppShell />);
+    fireEvent.click(screen.getByRole("button", { name: "Stashes" }));
+    expect(screen.getByRole("heading", { name: "Stashes", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
+  });
+
   it("supports mobile navigation and closes it after section selection", () => {
     render(<AppShell />);
     fireEvent.click(screen.getByRole("button", { name: "Open mobile workspace navigation" }));
