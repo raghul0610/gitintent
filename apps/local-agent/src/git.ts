@@ -180,7 +180,7 @@ function parseNullDelimitedRecords(output: string, fieldCount: number): string[]
     .split("\n")
     .filter((line) => line.length > 0)
     .map((line) => {
-      const fields = line.split("\\0");
+      const fields = line.split("\0");
       if (fields.length !== fieldCount) {
         throw new GitIntegrationError("GIT_OUTPUT_INVALID", "Git returned navigation data in an unexpected format.", 500);
       }
