@@ -3,14 +3,16 @@ import type { LocalAgentHealth } from "@gitintent/shared-contracts";
 import { discoverRepository, getGitVersion, GitIntegrationError, inspectRepositoryStatus, listRepositoryBranches, listRepositoryCommits, getRepositoryDiff, listRepositoryStashes, listRepositoryRemotes, listRepositoryTags } from "./git.js";
 import { isAllowedOrigin, isLoopbackHost, isValidPairingToken } from "./security.js";
 import { executeRepositoryOperation, planRepositoryOperation } from "./operations.js";
+import { interpretIntent, type IntentProviderConfig } from "./intent.js";
 
 const AGENT_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 16 * 1024;
-const REPOSITORY_ENDPOINTS = ["/v1/repositories/discover", "/v1/repositories/status", "/v1/repositories/branches", "/v1/repositories/commits", "/v1/repositories/diff", "/v1/repositories/stashes", "/v1/repositories/remotes", "/v1/repositories/tags", "/v1/repositories/operations/plan", "/v1/repositories/operations/execute"];
+const REPOSITORY_ENDPOINTS = ["/v1/repositories/discover", "/v1/repositories/status", "/v1/repositories/branches", "/v1/repositories/commits", "/v1/repositories/diff", "/v1/repositories/stashes", "/v1/repositories/remotes", "/v1/repositories/tags", "/v1/repositories/operations/plan", "/v1/repositories/operations/execute", "/v1/intent/interpret"];
 
 interface LocalAgentOptions {
   token: string;
   allowedOrigins: string[];
+  intentProvider?: IntentProviderConfig;
 }
 
 function sendJson(response: ServerResponse, statusCode: number, payload: unknown): void {
@@ -113,6 +115,16 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
       const body = await readJsonBody(request);
       if (typeof body.path !== "string") {
         sendJson(response, 400, { error: { code: "REPOSITORY_PATH_REQUIRED", message: "A repository folder path is required." } });
+        return;
+      }
+
+      if (pathname === "/v1/intent/interpret") {
+        if (typeof body.request !== "string") {
+          throw new GitIntegrationError("INTENT_REQUEST_REQUIRED", "A natural-language request is required.", 400);
+        }
+        sendJson(response, 200, {
+          intent: await interpretIntent(body.request, options.intentProvider)
+        });
         return;
       }
 
