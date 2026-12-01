@@ -4,23 +4,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: "var(--color-background)",
+        canvas: "rgb(var(--color-background-rgb) / <alpha-value>)",
         surface: {
-          DEFAULT: "var(--color-surface-1)",
-          raised: "var(--color-surface-2)",
-          hover: "var(--color-surface-3)"
+          DEFAULT: "rgb(var(--color-surface-1-rgb) / <alpha-value>)",
+          raised: "rgb(var(--color-surface-2-rgb) / <alpha-value>)",
+          hover: "rgb(var(--color-surface-3-rgb) / <alpha-value>)"
         },
-        line: "var(--color-border)",
+        line: "rgb(var(--color-border-rgb) / <alpha-value>)",
         ink: {
-          DEFAULT: "var(--color-text-primary)",
-          secondary: "var(--color-text-secondary)",
-          muted: "var(--color-text-muted)"
+          DEFAULT: "rgb(var(--color-text-primary-rgb) / <alpha-value>)",
+          secondary: "rgb(var(--color-text-secondary-rgb) / <alpha-value>)",
+          muted: "rgb(var(--color-text-muted-rgb) / <alpha-value>)"
         },
-        accent: "var(--color-accent)",
-        success: "var(--color-success)",
-        warning: "var(--color-warning)",
-        danger: "var(--color-danger)",
-        info: "var(--color-info)"
+        accent: "rgb(var(--color-accent-rgb) / <alpha-value>)",
+        success: "rgb(var(--color-success-rgb) / <alpha-value>)",
+        warning: "rgb(var(--color-warning-rgb) / <alpha-value>)",
+        danger: "rgb(var(--color-danger-rgb) / <alpha-value>)",
+        info: "rgb(var(--color-info-rgb) / <alpha-value>)"
       },
       fontFamily: {
         sans: ["Inter", "sans-serif"],
