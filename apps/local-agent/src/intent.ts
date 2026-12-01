@@ -72,13 +72,15 @@ function ruleBasedInterpretation(request: string): InterpretedIntent {
     explanation: "The request does not clearly map to a supported GitIntent capability.", provider: "rules"
   });
 
-  const destination = top.destination;
+  let destination = top.destination;
   const hasActionVerb = /\b(create|delete|remove|switch|checkout|stage|unstage|commit|stash|apply|pop|drop|merge|rebase|reset|revert|undo|restore|resolve|cherry.pick|fetch|pull|push|publish|close|reopen|assign|review|approve)\b/.test(normalized);
   const isReadRequest = /\b(show|list|view|inspect|find|get|display|what|why|how|which|tell me)\b/.test(normalized);
   const isAction = hasActionVerb && !isReadRequest;
   const isQuestion = /\b(what|why|how|show|list|view|inspect|explain|which|tell me)\b/.test(normalized);
   const ambiguous = second && second.score > 0 && second.score >= top.score * 0.8;
-  if (ambiguous) return result({
+  if (ambiguous && isAction && (top.destination === "operations" || second.destination === "operations")) {
+    destination = "operations";
+  } else if (ambiguous) return result({
     kind: "clarification", domain: top.config.domain, destination, capability: "ambiguous-routing", request,
     confidence: 0.45, clarification: "Do you mean " + DESTINATIONS[destination].label + " or " + DESTINATIONS[second.destination].label + "?",
     explanation: "More than one Git capability matches the request.", provider: "rules"
