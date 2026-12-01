@@ -58,8 +58,8 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
       const interpreted = await interpretRepositoryIntent(requestText, agentToken ?? "");
       setIntentResult(interpreted);
       if (interpreted.domain === "github") setActiveSection("github");
-      else if (interpreted.destination && ["overview", "changes", "branches", "history", "stashes", "remotes", "tags", "operations"].includes(interpreted.destination)) {
-        setActiveSection(interpreted.destination);
+      else if (interpreted.destination && interpreted.domain === "local-git") {
+        setActiveSection(interpreted.destination as WorkspaceSection);
       }
     } catch (error) {
       setIntentError(error instanceof Error ? error.message : "Intent interpretation failed.");
