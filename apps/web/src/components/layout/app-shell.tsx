@@ -14,10 +14,10 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
   { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
   { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },
-  { id: "pull-requests", label: "Pull requests", icon: "gitPullRequest", description: "Navigate GitHub pull-request workflows. GitHub authorization is introduced in Phase 8." },
-  { id: "issues", label: "Issues", icon: "circleDot", description: "Navigate GitHub issue workflows. GitHub authorization is introduced in Phase 8." },
+  { id: "pull-requests", label: "Pull requests", icon: "pull", description: "Navigate GitHub pull-request workflows. GitHub authorization is introduced in Phase 8." },
+  { id: "issues", label: "Issues", icon: "help", description: "Navigate GitHub issue workflows. GitHub authorization is introduced in Phase 8." },
   { id: "releases", label: "Releases", icon: "tag", description: "Navigate GitHub release workflows. GitHub authorization is introduced in Phase 8." },
-  { id: "actions", label: "Actions", icon: "workflow", description: "Navigate GitHub Actions workflows. GitHub authorization is introduced in Phase 8." }
+  { id: "actions", label: "Actions", icon: "check", description: "Navigate GitHub Actions workflows. GitHub authorization is introduced in Phase 8." }
 ];
 
 function Brand() {
@@ -265,7 +265,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                   placeholder="e.g. Show my open pull requests, explain why this branch is behind, or create a feature branch..."
                   className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
                 />
-                <Button className="mt-2 w-full" onClick={() => void handleInterpretIntent()} loading={intentLoading} disabled={!intentText.trim()}>
+                <Button className="mt-2 w-full" onClick={() => void handleInterpretIntent()} loading={intentLoading} disabled={!intentText.trim() || !agentToken}>
                   Understand intent
                 </Button>
                 {intentError ? <p role="alert" className="mt-2 text-xs text-danger">{intentError}</p> : null}
@@ -279,6 +279,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                     <p className="mt-2 text-[10px] text-ink-muted">Confidence: {Math.round(intentResult.confidence * 100)}% · {intentResult.provider}</p>
                   </div>
                 ) : null}
+                {!agentToken ? <p className="mt-2 text-center text-[11px] text-ink-muted">Connect the local agent to use intent routing.</p> : null}
                 <p className="mt-2 text-center text-[11px] text-ink-muted">Press Ctrl+Enter to interpret. No Git command is executed by intent understanding.</p>
               </div>
             </div>
