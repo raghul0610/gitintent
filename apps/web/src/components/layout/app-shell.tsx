@@ -218,12 +218,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
         {assistantOpen ? (
           <aside aria-label="Intent assistant" className="hidden w-[19rem] shrink-0 flex-col border-l border-line bg-surface/50 xl:flex">
             <div className="flex h-14 items-center justify-between border-b border-line px-4">
-              <div className="flex items-center gap-2">
-                <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent/10 text-accent">
-                  <Icon name="assistant" size="sm" />
-                </span>
-                <h2 className="text-sm font-semibold">Intent assistant</h2>
-              </div>
+              <h2 className="text-sm font-semibold">Intent assistant</h2>
               <Badge tone="neutral">Preview</Badge>
             </div>
             <div className="flex flex-1 flex-col p-4">
@@ -243,7 +238,6 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                   className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink-muted placeholder:text-ink-muted disabled:cursor-not-allowed disabled:opacity-70"
                 />
                 <Button className="mt-2 w-full" disabled>
-                  <Icon name="sparkles" size="sm" />
                   Generate plan
                 </Button>
                 <p className="mt-2 text-center text-[11px] text-ink-muted">Structured intent understanding and plan generation are part of Phase 6.</p>
