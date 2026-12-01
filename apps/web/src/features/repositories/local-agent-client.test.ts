@@ -22,7 +22,7 @@ describe("local agent client", () => {
       gitAvailable: true,
       gitVersion: "git version 2.45.0",
       authenticationRequired: true
-    });
+    }));
     vi.stubGlobal("fetch", fetchMock);
 
     const health = await getLocalAgentHealth();
