@@ -322,23 +322,33 @@ export async function getRepositoryDiff(
     throw new GitIntegrationError("INVALID_DIFF_SCOPE", "Diff scope must be working, staged, or commit.", 400);
   }
 
-  let baseArgs: string[];
+  let patchArgs: string[];
+  let statArgs: string[];
   let commitHash: string | null = null;
   if (scope === "commit") {
     if (typeof requestedCommitHash !== "string" || !/^[0-9a-f]{7,40}$/i.test(requestedCommitHash)) {
       throw new GitIntegrationError("INVALID_COMMIT_HASH", "Select a valid commit hash.", 400);
     }
     commitHash = requestedCommitHash;
-    baseArgs = ["show", "--format=", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", commitHash];
+    patchArgs = ["show", "--format=", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--unified=3", commitHash];
+    statArgs = ["show", "--format=", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--numstat", commitHash];
   } else {
-    baseArgs = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
-    if (scope === "staged") baseArgs.push("--cached");
+    patchArgs = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--unified=3"];
+    statArgs = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--numstat"];
+    if (scope === "staged") {
+      patchArgs.push("--cached");
+      statArgs.push("--cached");
+    }
   }
-  if (path) baseArgs.push("--", ":(literal)" + path);
+  if (path) {
+    const pathspec = ":(literal)" + path;
+    patchArgs.push("--", pathspec);
+    statArgs.push("--", pathspec);
+  }
 
   const [patchResult, statResult] = await Promise.all([
-    runGit([...baseArgs, "--unified=3"], root),
-    runGit([...baseArgs, "--numstat"], root)
+    runGit(patchArgs, root),
+    runGit(statArgs, root)
   ]);
   let additions = 0;
   let deletions = 0;
