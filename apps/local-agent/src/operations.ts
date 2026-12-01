@@ -4,7 +4,7 @@ import type { GitOperation, GitOperationPlan, GitOperationResult, RepositoryStat
 import { GitIntegrationError, inspectRepositoryStatus } from "./git.js";
 
 interface Snapshot { path: string; head: string | null; branch: string | null; fingerprint: string; status: RepositoryStatus }
-interface StoredPlan { plan: GitOperationPlan; operation: GitOperation; snapshot: Snapshot; stashHash?: string }
+interface StoredPlan { plan: GitOperationPlan; operation: GitOperation; snapshot: Snapshot; stashHash?: string; baseSha?: string; branchHash?: string }
 
 const PLAN_TTL_MS = 2 * 60 * 1000;
 const pendingPlans = new Map<string, StoredPlan>();
@@ -100,7 +100,7 @@ function requireClean(snapshot: Snapshot, action: string): void {
   if (snapshot.status.changes.length) throw new GitIntegrationError("WORKING_TREE_NOT_CLEAN", "Commit or stash your current changes before " + action + ".", 409);
 }
 
-async function validateOperation(operation: GitOperation, snapshot: Snapshot): Promise<{ summary: string; risk: GitOperationPlan["risk"]; warnings: string[]; stashHash?: string }> {
+async function validateOperation(operation: GitOperation, snapshot: Snapshot): Promise<{ summary: string; risk: GitOperationPlan["risk"]; warnings: string[]; stashHash?: string; baseSha?: string; branchHash?: string }> {
   const status = snapshot.status;
   const cwd = snapshot.path;
   switch (operation.type) {
@@ -119,21 +119,24 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
     case "branch-create": {
       await runGit(["check-ref-format", "--branch", operation.name], cwd);
       if (await branchExists(operation.name, cwd)) throw new GitIntegrationError("BRANCH_ALREADY_EXISTS", "That local branch already exists.", 409);
-      if (operation.base) await runGit(["rev-parse", "--verify", "--end-of-options", operation.base + "^{commit}"], cwd);
-      else if (!snapshot.head) throw new GitIntegrationError("NO_BASE_COMMIT", "Create an initial commit or provide an existing base commit.", 409);
-      return { summary: "Create local branch " + operation.name, risk: "medium", warnings: ["The new branch is created but not checked out."] };
+      let baseSha = snapshot.head ?? undefined;
+      if (operation.base) baseSha = (await runGit(["rev-parse", "--verify", "--end-of-options", operation.base + "^{commit}"], cwd)).stdout.trim();
+      if (!baseSha) throw new GitIntegrationError("NO_BASE_COMMIT", "Create an initial commit or provide an existing base commit.", 409);
+      return { summary: "Create local branch " + operation.name, risk: "medium", warnings: ["The new branch is created but not checked out."], baseSha };
     }
     case "branch-switch":
       await runGit(["check-ref-format", "--branch", operation.name], cwd);
       if (!(await branchExists(operation.name, cwd))) throw new GitIntegrationError("BRANCH_NOT_FOUND", "That local branch does not exist.", 404);
       if (snapshot.branch === operation.name) throw new GitIntegrationError("BRANCH_ALREADY_CURRENT", "That branch is already checked out.", 409);
       requireClean(snapshot, "switching branches");
-      return { summary: "Switch to local branch " + operation.name, risk: "medium", warnings: ["The working tree must remain clean until execution."] };
+      const branchHash = (await runGit(["rev-parse", "--verify", "refs/heads/" + operation.name], cwd)).stdout.trim();
+      return { summary: "Switch to local branch " + operation.name, risk: "medium", warnings: ["The working tree must remain clean until execution."], branchHash };
     case "branch-delete":
       await runGit(["check-ref-format", "--branch", operation.name], cwd);
       if (!(await branchExists(operation.name, cwd))) throw new GitIntegrationError("BRANCH_NOT_FOUND", "That local branch does not exist.", 404);
       if (snapshot.branch === operation.name) throw new GitIntegrationError("CANNOT_DELETE_CURRENT_BRANCH", "Switch to another branch before deleting the current branch.", 409);
-      return { summary: "Delete local branch " + operation.name, risk: "high", warnings: ["Git refuses deletion when the branch contains unmerged commits. Force-delete is not available."] };
+      const branchHash = (await runGit(["rev-parse", "--verify", "refs/heads/" + operation.name], cwd)).stdout.trim();
+      return { summary: "Delete local branch " + operation.name, risk: "high", warnings: ["Git refuses deletion when the branch contains unmerged commits. Force-delete is not available."], branchHash };
     case "stash-save":
       if (status.counts.conflicted) throw new GitIntegrationError("UNRESOLVED_CONFLICTS", "Resolve merge conflicts before stashing changes.", 409);
       if (!status.changes.length) throw new GitIntegrationError("NO_CHANGES_TO_STASH", "There are no working-tree changes to stash.", 409);
@@ -162,7 +165,7 @@ export async function planRepositoryOperation(path: string, requestedOperation: 
     id: randomUUID(), operation, summary: validation.summary, risk: validation.risk, warnings: validation.warnings,
     createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + PLAN_TTL_MS).toISOString()
   };
-  pendingPlans.set(plan.id, { plan, operation, snapshot, stashHash: validation.stashHash });
+  pendingPlans.set(plan.id, { plan, operation, snapshot, stashHash: validation.stashHash, baseSha: validation.baseSha, branchHash: validation.branchHash });
   return plan;
 }
 
@@ -177,9 +180,7 @@ async function executeOperation(stored: StoredPlan): Promise<string> {
       return "Unstaged all changes without modifying working-tree files.";
     case "commit": await runGit(["commit", "-m", operation.message], cwd); return "Commit created.";
     case "branch-create": {
-      const base = operation.base
-        ? (await runGit(["rev-parse", "--verify", "--end-of-options", operation.base + "^{commit}"], cwd)).stdout.trim()
-        : stored.snapshot.head ?? "";
+      const base = stored.baseSha ?? "";
       await runGit(["branch", "--", operation.name, base], cwd);
       return "Created branch " + operation.name + ".";
     }
@@ -232,6 +233,20 @@ export async function executeRepositoryOperation(path: string, planId: unknown, 
     if (currentStashHash !== stored.stashHash) {
       pendingPlans.delete(planId);
       throw new GitIntegrationError("STASH_CHANGED", "The selected stash entry changed position or content. Refresh and review a new plan.", 409);
+    }
+  }
+  if (stored.operation.type === "branch-create" && stored.operation.base && stored.baseSha) {
+    const latestBase = (await runGit(["rev-parse", "--verify", "--end-of-options", stored.operation.base + "^{commit}"], current.path)).stdout.trim();
+    if (latestBase !== stored.baseSha) {
+      pendingPlans.delete(planId);
+      throw new GitIntegrationError("BASE_REF_CHANGED", "The selected base ref moved after planning. Review a new branch plan.", 409);
+    }
+  }
+  if ((stored.operation.type === "branch-switch" || stored.operation.type === "branch-delete") && stored.branchHash) {
+    const latestBranch = (await runGit(["rev-parse", "--verify", "refs/heads/" + stored.operation.name], current.path)).stdout.trim();
+    if (latestBranch !== stored.branchHash) {
+      pendingPlans.delete(planId);
+      throw new GitIntegrationError("BRANCH_CHANGED", "The selected branch moved after planning. Review a new plan.", 409);
     }
   }
   if (executingRepositories.has(current.path)) throw new GitIntegrationError("OPERATION_IN_PROGRESS", "Another GitIntent operation is already running for this repository.", 409);
