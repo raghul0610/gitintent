@@ -1,4 +1,6 @@
 import { useState } from "react";
+import type { RepositoryStatus } from "@gitintent/shared-contracts";
+import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository } from "../../features/repositories";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
 type WorkspaceSection = "overview" | "changes" | "branches" | "history";
@@ -30,7 +32,25 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(true);
+  const [repository, setRepository] = useState<RepositoryStatus | null>(null);
+  const [agentToken, setAgentToken] = useState<string | null>(null);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
+
+  async function handleRefreshRepository() {
+    if (!repository || !agentToken) return;
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      setRepository(await refreshLocalRepository(repository.path, agentToken));
+    } catch (error) {
+      setRefreshError(error instanceof Error ? error.message : "Repository status refresh failed.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   return (
     <div className="flex h-screen min-h-[560px] min-w-[320px] flex-col overflow-hidden bg-canvas text-ink">
@@ -61,14 +81,14 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <Badge tone="neutral" className="hidden sm:inline-flex">
-            <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-warning" />
-            No repository
+          <Badge tone={repository ? "success" : "neutral"} className="hidden sm:inline-flex">
+            <span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${repository ? "bg-success" : "bg-warning"}`} />
+            {repository ? repository.name : "No repository"}
           </Badge>
-          <Button size="sm" disabled title="Repository connection is implemented in Phase 3">
+          <Button size="sm" onClick={() => setConnectOpen(true)} title="Connect or switch the local repository">
             <Icon name="plus" size="sm" />
-            <span className="hidden sm:inline">Connect repository</span>
-            <span className="sm:hidden">Connect</span>
+            <span className="hidden sm:inline">{repository ? "Change repository" : "Connect repository"}</span>
+            <span className="sm:hidden">{repository ? "Change" : "Connect"}</span>
           </Button>
           <IconButton
             icon="assistant"
@@ -152,42 +172,33 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                 <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{activeItem.label}</h1>
                 <p className="mt-2 text-sm text-ink-secondary">{activeItem.description}</p>
               </div>
-              <Badge tone="warning">Waiting for repository</Badge>
+              {repository ? <Badge tone={repository.isClean ? "success" : "warning"}>{repository.isClean ? "Working tree clean" : `${repository.counts.total} change(s)`}</Badge> : <Badge tone="warning">Waiting for repository</Badge>}
             </div>
 
-            <Surface className="flex flex-1 flex-col items-center justify-center px-5 py-12 text-center sm:px-10">
-              <span className="mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
-                <Icon name="folder" size="lg" />
-              </span>
-              <h2 className="font-display text-xl font-semibold">Connect a repository to get started</h2>
-              <p className="mt-3 max-w-md text-sm leading-6 text-ink-secondary">
-                Your working tree, branches, commits, and changes will appear here after a local repository is connected.
-              </p>
-              <Button className="mt-6" disabled title="Repository discovery and connection arrive in Phase 3">
-                <Icon name="plus" size="sm" />
-                Connect repository
-              </Button>
-              <p className="mt-3 text-xs text-ink-muted">Repository discovery is the next implementation phase.</p>
-            </Surface>
-
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
-              {[
-                { title: "Working tree", detail: "File status and diffs", icon: "fileDiff" as const },
-                { title: "Branches", detail: "Local and remote refs", icon: "branch" as const },
-                { title: "Commit history", detail: "Commits and graph", icon: "history" as const }
-              ].map((item) => (
-                <Surface key={item.title} className="flex items-center gap-3 p-4 opacity-70">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-hover text-ink-muted">
-                    <Icon name={item.icon} />
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-medium">{item.title}</h3>
-                    <p className="mt-1 text-xs text-ink-muted">{item.detail}</p>
-                  </div>
-                  <Badge className="ml-auto shrink-0">Pending</Badge>
-                </Surface>
-              ))}
-            </div>
+            {repository ? (
+              <RepositoryWorkspace
+                repository={repository}
+                section={activeSection}
+                refreshing={refreshing}
+                refreshError={refreshError}
+                onRefresh={handleRefreshRepository}
+              />
+            ) : (
+              <Surface className="flex flex-1 flex-col items-center justify-center px-5 py-12 text-center sm:px-10">
+                <span className="mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
+                  <Icon name="folder" size="lg" />
+                </span>
+                <h2 className="font-display text-xl font-semibold">Connect a local repository to get started</h2>
+                <p className="mt-3 max-w-md text-sm leading-6 text-ink-secondary">
+                  GitIntent uses a local companion agent to discover a folder you select and read its Git status. Your repository files stay on this computer.
+                </p>
+                <Button className="mt-6" onClick={() => setConnectOpen(true)}>
+                  <Icon name="plus" size="sm" />
+                  Connect repository
+                </Button>
+                <p className="mt-3 text-xs text-ink-muted">Phase 3 supports read-only repository inspection.</p>
+              </Surface>
+            )}
           </div>
         </main>
 
@@ -231,11 +242,20 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
 
       <footer className="flex h-8 shrink-0 items-center justify-between border-t border-line bg-surface/80 px-4 text-[10px] text-ink-muted sm:px-6">
         <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-warning" /> Offline</span>
-          <span className="hidden sm:inline">No repository selected</span>
+          <span className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full ${repository ? "bg-success" : "bg-warning"}`} /> {repository ? "Local agent connected" : "No local repository"}</span>
+          <span className="hidden sm:inline">{repository ? `${repository.name} · ${repository.branch ?? "Detached HEAD"}` : "No repository selected"}</span>
         </div>
         <span className="font-mono">GITINTENT · 0.1.0</span>
       </footer>
+      <RepositoryConnectDialog
+        open={connectOpen}
+        onOpenChange={setConnectOpen}
+        onConnected={(connectedRepository, token) => {
+          setRepository(connectedRepository);
+          setAgentToken(token);
+          setRefreshError(null);
+        }}
+      />
     </div>
   );
 }
