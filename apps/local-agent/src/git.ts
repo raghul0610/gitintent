@@ -4,7 +4,13 @@ import { basename, isAbsolute } from "node:path";
 import type {
   RepositoryChange,
   RepositoryChangeKind,
-  RepositoryStatus
+  RepositoryStatus,
+  GitBranch,
+  GitCommit,
+  GitDiff,
+  GitRemote,
+  GitStash,
+  GitTag
 } from "@gitintent/shared-contracts";
 
 interface GitCommandResult {
@@ -166,4 +172,168 @@ export async function inspectRepositoryStatus(requestedPath: string): Promise<Re
     changes: parsed.changes,
     counts: buildCounts(parsed.changes)
   };
+}
+
+
+function parseNullDelimitedRecords(output: string, fieldCount: number): string[][] {
+  return output
+    .split("\\n")
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      const fields = line.split("\\0");
+      if (fields.length !== fieldCount) {
+        throw new GitIntegrationError("GIT_OUTPUT_INVALID", "Git returned navigation data in an unexpected format.", 500);
+      }
+      return fields;
+    });
+}
+
+export async function listRepositoryBranches(requestedPath: string): Promise<GitBranch[]> {
+  const root = await resolveRepositoryRoot(requestedPath);
+  const result = await runGit([
+    "for-each-ref",
+    "--sort=-committerdate",
+    "--format=%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(HEAD)%00%(upstream:track)",
+    "refs/heads",
+    "refs/remotes"
+  ], root);
+
+  return parseNullDelimitedRecords(result.stdout, 5)
+    .filter(([name]) => !name.endsWith("/HEAD"))
+    .map(([name, commit, upstream, head, tracking]) => ({
+      name,
+      kind: name.startsWith("refs/remotes/") || (!name.startsWith("refs/heads/") && name.includes("/"))
+        ? "remote" as const
+        : "local" as const,
+      current: head === "*",
+      commit,
+      upstream: upstream || null,
+      ahead: Number(tracking.match(/ahead (\\d+)/)?.[1] ?? 0),
+      behind: Number(tracking.match(/behind (\\d+)/)?.[1] ?? 0)
+    }));
+}
+
+export async function listRepositoryCommits(requestedPath: string, requestedLimit = 50): Promise<GitCommit[]> {
+  const root = await resolveRepositoryRoot(requestedPath);
+  const limit = Number.isInteger(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+  const result = await runGit([
+    "log",
+    "--all",
+    "--topo-order",
+    "--date=iso-strict",
+    "--no-show-signature",
+    "--format=%H%x1f%h%x1f%P%x1f%an%x1f%aI%x1f%s%x1f%D",
+    "-n",
+    String(limit)
+  ], root);
+
+  return result.stdout.split("\\n").filter(Boolean).map((line) => {
+    const [hash, shortHash, parents, author, authoredAt, subject, decorations] = line.split("\\x1f");
+    if (!hash || !shortHash || !author || !authoredAt) {
+      throw new GitIntegrationError("GIT_OUTPUT_INVALID", "Git returned commit history in an unexpected format.", 500);
+    }
+    return {
+      hash,
+      shortHash,
+      parents: parents ? parents.split(" ") : [],
+      author,
+      authoredAt,
+      subject: subject ?? "(no subject)",
+      refs: decorations ? decorations.split(", ").filter(Boolean) : []
+    };
+  });
+}
+
+export async function listRepositoryStashes(requestedPath: string): Promise<GitStash[]> {
+  const root = await resolveRepositoryRoot(requestedPath);
+  const result = await runGit(["stash", "list", "--format=%gd%x00%H%x00%gs"], root);
+  return parseNullDelimitedRecords(result.stdout, 3).map(([selector, hash, message]) => ({
+    selector,
+    hash,
+    message
+  }));
+}
+
+function sanitizeRemoteUrl(value: string): string {
+  try {
+    const parsed = new URL(value);
+    return parsed.host + parsed.pathname.replace(/\\/$/, "");
+  } catch {
+    const scpLike = value.match(/^(?:[^@]+@)?([^:]+):(.+)$/);
+    if (scpLike) return `${scpLike[1]}/${scpLike[2]}`;
+    return value.replace(/\\?.*$/, "").replace(/#.*$/, "");
+  }
+}
+
+export async function listRepositoryRemotes(requestedPath: string): Promise<GitRemote[]> {
+  const root = await resolveRepositoryRoot(requestedPath);
+  const names = (await runGit(["remote"], root)).stdout.split("\\n").filter(Boolean);
+  return Promise.all(names.map(async (name) => {
+    const result = await runGit(["remote", "get-url", name], root);
+    return { name, url: sanitizeRemoteUrl(result.stdout.trim()) };
+  }));
+}
+
+export async function listRepositoryTags(requestedPath: string): Promise<GitTag[]> {
+  const root = await resolveRepositoryRoot(requestedPath);
+  const result = await runGit([
+    "for-each-ref",
+    "--sort=-creatordate",
+    "--format=%(refname:short)%00%(objectname:short)%00%(creatordate:iso-strict)%00%(subject)",
+    "refs/tags"
+  ], root);
+  return parseNullDelimitedRecords(result.stdout, 4).map(([name, hash, createdAt, subject]) => ({
+    name,
+    hash,
+    createdAt: createdAt || null,
+    subject
+  }));
+}
+
+function validateDiffPath(path: unknown): string | null {
+  if (path === undefined || path === null || path === "") return null;
+  if (
+    typeof path !== "string" ||
+    path.length > 1024 ||
+    path.startsWith("/") ||
+    path.includes("\\\\") ||
+    path.includes("\\0") ||
+    path.split("/").some((segment) => segment === ".." || segment === "." || segment === "") ||
+    /^[A-Za-z]:/.test(path) ||
+    /[\\x00-\\x1f\\x7f]/.test(path)
+  ) {
+    throw new GitIntegrationError("INVALID_DIFF_PATH", "Select a valid repository-relative file path.", 400);
+  }
+  return path;
+}
+
+export async function getRepositoryDiff(
+  requestedPath: string,
+  requestedFilePath: unknown,
+  requestedScope: unknown
+): Promise<GitDiff> {
+  const root = await resolveRepositoryRoot(requestedPath);
+  const path = validateDiffPath(requestedFilePath);
+  const scope = requestedScope === "staged" ? "staged" : requestedScope === undefined || requestedScope === "working" ? "working" : null;
+  if (!scope) {
+    throw new GitIntegrationError("INVALID_DIFF_SCOPE", "Diff scope must be either working or staged.", 400);
+  }
+
+  const baseArgs = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
+  if (scope === "staged") baseArgs.push("--cached");
+  if (path) baseArgs.push("--", `:(literal)${path}`);
+
+  const [patchResult, statResult] = await Promise.all([
+    runGit([...baseArgs, "--unified=3"], root),
+    runGit([...baseArgs, "--numstat"], root)
+  ]);
+  let additions = 0;
+  let deletions = 0;
+  for (const line of statResult.stdout.split("\\n").filter(Boolean)) {
+    const [added, removed] = line.split("\\t");
+    additions += Number(added) || 0;
+    deletions += Number(removed) || 0;
+  }
+
+  return { path, scope, patch: patchResult.stdout, additions, deletions };
 }
