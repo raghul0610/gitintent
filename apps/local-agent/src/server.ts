@@ -119,7 +119,8 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
           sendJson(response, 200, {
             provider: activeIntentProvider.provider ?? (activeIntentProvider.baseUrl?.includes("openrouter.ai") ? "openrouter" : activeIntentProvider.baseUrl?.includes("11434") ? "ollama" : null),
             model: activeIntentProvider.model ?? "",
-            configured: Boolean(activeIntentProvider.baseUrl && activeIntentProvider.model && (activeIntentProvider.provider === "ollama" || activeIntentProvider.apiKey))
+            configured: Boolean(activeIntentProvider.baseUrl && activeIntentProvider.model && (activeIntentProvider.provider === "ollama" || activeIntentProvider.apiKey)),
+            hasApiKey: Boolean(activeIntentProvider.apiKey)
           });
           return;
         }
@@ -134,13 +135,18 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
         if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) {
           throw new GitIntegrationError("INVALID_AI_MODEL", "A model identifier of 1 to 160 characters is required.", 400);
         }
-        if (body.provider === "openrouter" && (typeof body.apiKey !== "string" || !body.apiKey.trim() || body.apiKey.length > 4096)) {
+        const submittedApiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+        const retainedApiKey = activeIntentProvider.provider === body.provider ? activeIntentProvider.apiKey : undefined;
+        if (body.provider === "openrouter" && !submittedApiKey && !retainedApiKey) {
           throw new GitIntegrationError("AI_API_KEY_REQUIRED", "An OpenRouter API key is required.", 400);
+        }
+        if (submittedApiKey.length > 4096) {
+          throw new GitIntegrationError("AI_API_KEY_INVALID", "The API key exceeds the maximum allowed length.", 400);
         }
         activeIntentProvider = {
           provider: body.provider,
           baseUrl: body.provider === "openrouter" ? "https://openrouter.ai/api/v1" : "http://127.0.0.1:11434/v1",
-          apiKey: typeof body.apiKey === "string" ? body.apiKey.trim() : undefined,
+          apiKey: submittedApiKey || retainedApiKey,
           model: body.model.trim()
         };
         sendJson(response, 200, { configured: true, provider: body.provider, model: body.model.trim() });
