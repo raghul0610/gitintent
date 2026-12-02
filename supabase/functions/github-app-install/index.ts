@@ -100,9 +100,10 @@ function assistantFallback(request:string,paths:string[],repository:string,ref:s
   {destination:"files",terms:["file","files","folder","directory","source code","code","component","function","class","where is","find "]},
   {destination:"overview",terms:["repository","repo","overview","status","summary","structure"]}
  ].map(item=>({...item,score:item.terms.reduce((n,term)=>n+(text.includes(term)?(term.includes(" ")?2:1):0),0)} as any)).sort((a:any,b:any)=>b.score-a.score);
- const top=scores[0] as any,second=scores[1] as any;
+ let top=scores[0] as any;const second=scores[1] as any;
  const words=text.split(/[^a-z0-9]+/).filter((word:string)=>word.length>2);
  const relevant=paths.map(path=>({path,score:words.reduce((n:string|number,word:string)=>Number(n)+(path.toLowerCase().includes(word)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,5).map(x=>x.path);
+ if(top.score===0&&relevant.length)top={...top,destination:"files",score:1};
  const ambiguous=top.score>0&&second.score>0&&second.score>=top.score;
  if(!request.trim())return {kind:"clarification",destination:"general",confidence:0,explanation:"No request was provided.",clarificationQuestion:"What would you like to understand or accomplish in this repository?",relevantPaths:[],proposal:null,provider:"rules"};
  if(ambiguous&&!operation)return {kind:"clarification",destination:top.destination,confidence:.42,explanation:"Your request could refer to more than one repository area.",clarificationQuestion:"Are you asking about "+top.destination+" or "+second.destination+"?",relevantPaths:relevant,proposal:null,provider:"rules"};
