@@ -162,7 +162,7 @@ export function CloudIntentAssistant({
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "The assistant could not process this request.";
       setError(message);
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "I couldn’t reach the repository-aware assistant. Check your connection and try again." }]);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: message }]);
     } finally {
       setBusy(false);
     }
