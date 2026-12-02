@@ -166,6 +166,7 @@ export interface AIProviderSettings {
   provider: "openrouter" | "ollama" | null;
   model: string;
   configured: boolean;
+  hasApiKey?: boolean;
 }
 
 export async function getAIProviderSettings(token: string): Promise<AIProviderSettings> {
