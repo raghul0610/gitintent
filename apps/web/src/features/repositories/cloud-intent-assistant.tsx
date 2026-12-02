@@ -156,6 +156,9 @@ export function CloudIntentAssistant({
       }]);
       if ((intent.kind === "navigation" || intent.kind === "information") && intent.destination !== "general") onNavigate(intent.destination);
       if (intent.destination === "files" && intent.relevantPaths.length === 1) onOpenFile(intent.relevantPaths[0]);
+      if (intent.kind === "operation-request" && !intent.proposal?.planId) {
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "I understood this as a request to change repository state, but I could not prepare a verified executable plan. I won't show a confirmation action for an unprepared operation. Currently supported approved actions are editing one existing text file and closing an open pull request. Tell me which supported outcome you want, or ask for a read-only inspection." }]);
+      }
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "The assistant could not process this request.";
       setError(message);
