@@ -1,7 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
 import { AppShell } from "./app-shell";
 import { AuthProvider } from "../../features/auth/auth-provider";
@@ -15,8 +16,8 @@ describe("AppShell", () => {
     renderAppShell();
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
-    expect(screen.getByText("Connect a local repository to get started")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Intent chat assistant" })).toBeInTheDocument();
+    expect(screen.getByText("Connect a repository to get started")).toBeInTheDocument();
   });
 
   it("switches the active workspace section", () => {
