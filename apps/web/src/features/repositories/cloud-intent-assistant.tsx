@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Badge, Button } from "../../components/ui";
+import { Badge, Button, Icon } from "../../components/ui";
 import { askCloudAssistant, deleteProviderCredential, getProviderCredentialStatus, saveProviderCredential, type CloudAssistantContext, type CloudAssistantIntent, type ProviderCredentialStatus } from "./cloud-assistant";
+import { approveCloudOperation, rejectCloudOperation } from "./cloud-operations";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
@@ -14,9 +15,11 @@ export function CloudIntentAssistant({
   onOpenFile: (path: string) => void;
 }) {
   const [input, setInput] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [provider, setProvider] = useState("openai");
   const [providerApiKey, setProviderApiKey] = useState("");
   const [model, setModel] = useState("gpt-4o-mini");
+  const defaultModels: Record<string, string> = { openai: "gpt-4o-mini", openrouter: "openai/gpt-4o-mini", anthropic: "claude-3-5-sonnet-latest", google: "gemini-2.5-flash", groq: "llama-3.3-70b-versatile", together: "meta-llama/Llama-3.3-70B-Instruct-Turbo", mistral: "mistral-small-latest", deepseek: "deepseek-chat" };
   const [savedCredential, setSavedCredential] = useState<ProviderCredentialStatus | null>(null);
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [credentialMessage, setCredentialMessage] = useState<string | null>(null);
@@ -36,7 +39,7 @@ export function CloudIntentAssistant({
       if (!active || !credential) return;
       setSavedCredential(credential);
       setProvider(credential.provider);
-      setModel(credential.model);
+      setModel(credential.model && credential.model !== credential.provider ? credential.model : (defaultModels[credential.provider] ?? ""));
     }).catch(reason => {
       if (active) setCredentialMessage(reason instanceof Error ? reason.message : "Could not load saved provider settings.");
     });
@@ -77,6 +80,31 @@ export function CloudIntentAssistant({
     }
   }
 
+  async function approveAssistantOperation(planId: string) {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      const result = await approveCloudOperation(planId);
+      const text = result.pullRequest ? `Pull request #${result.pullRequest.number} was successfully closed: ${result.pullRequest.title}.\\n${result.pullRequest.url}` : result.commit ? `Commit ${result.commit.sha.slice(0, 7)} was created on ${result.commit.branch}.\\n${result.commit.url}` : "The approved operation completed.";
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text }]);
+      onNavigate("pull-requests");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The approved operation failed.");
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The operation failed. No success was reported." }]);
+    } finally { setBusy(false); }
+  }
+
+  async function rejectAssistantOperation(planId: string) {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      await rejectCloudOperation(planId);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "Operation rejected. No GitHub changes were made." }]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not reject the operation.");
+    } finally { setBusy(false); }
+  }
+
   async function send() {
     const request = input.trim();
     if (!request || busy) return;
@@ -109,13 +137,12 @@ export function CloudIntentAssistant({
   return <aside aria-label="Intent assistant" className="gitintent-assistant flex h-[min(86dvh,64rem)] min-h-[44rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
       <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Intent assistant</h2></div>
-      <Badge tone="neutral">Repository-aware</Badge>
+      <div className="flex items-center gap-2"><Badge tone="neutral">Repository-aware</Badge><button type="button" aria-label="Assistant settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)} className="rounded-lg border border-line p-2 text-ink-secondary hover:bg-surface-hover"><Icon name="settings" size="sm"/></button></div>
     </header>
-    <details aria-label="AI model settings" className="shrink-0 border-b border-line p-3">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2"><span className="text-sm font-semibold">AI provider settings</span><Badge tone={providerApiKey.trim() ? "warning" : savedCredential?.provider === provider ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : savedCredential?.provider === provider ? "Saved to account" : "Rules-only mode"}</Badge></summary>
-      <div className="mt-3">
+    {settingsOpen ? <section aria-label="AI model settings" className="shrink-0 border-b border-line p-3">
+      <div className="mb-3 flex items-center justify-between"><span className="text-sm font-semibold">AI provider settings</span><Badge tone={providerApiKey.trim() ? "warning" : savedCredential?.provider === provider ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : savedCredential?.provider === provider ? "Saved to account" : "Rules-only mode"}</Badge></div>
       <label htmlFor="cloud-model-provider" className="mb-1 block text-xs text-ink-secondary">Model provider</label>
-      <select id="cloud-model-provider" aria-label="Model provider" value={provider} onChange={event => setProvider(event.target.value)} className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink">
+      <select id="cloud-model-provider" aria-label="Model provider" value={provider} onChange={event => { const next = event.target.value; setProvider(next); setModel(current => !current || current === provider || current === "openrouter" ? (defaultModels[next] ?? "") : current); }} className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink">
         <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="together">Together AI</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option>
       </select>
       <label htmlFor="cloud-provider-key" className="mb-1 mt-2 block text-[11px] text-ink-secondary">Your {provider === "google" ? "Google AI" : provider[0].toUpperCase() + provider.slice(1)} API key</label>
@@ -124,13 +151,13 @@ export function CloudIntentAssistant({
       <input id="cloud-openrouter-model" aria-label="Model ID" value={model} onChange={event => setModel(event.target.value)} placeholder={provider === "openai" ? "gpt-4o-mini" : provider === "google" ? "gemini-2.5-flash" : provider === "anthropic" ? "claude-sonnet-4-5" : "provider-specific model ID"} maxLength={160} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
       <p className="mt-2 text-xs leading-5 text-ink-muted">Your API key is encrypted before it is stored. The browser never receives the saved key again; the server decrypts it only when making an assistant request.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void saveKey()} disabled={!providerApiKey.trim() || credentialBusy || !model.trim()} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{credentialBusy ? "Saving…" : "Save API key"}</button>
+        <button type="button" onClick={() => void saveKey()} disabled={!providerApiKey.trim() || credentialBusy || !model.trim()} className="rounded-lg bg-success px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{credentialBusy ? "Saving…" : "Save API key"}</button>
         <button type="button" onClick={() => setProviderApiKey("")} disabled={!providerApiKey} className="rounded-lg border border-line px-3 py-2 text-sm text-ink-secondary disabled:opacity-40">Clear input</button>
         {savedCredential?.provider === provider ? <button type="button" onClick={() => void removeSavedKey()} disabled={credentialBusy} className="px-2 py-2 text-sm font-medium text-danger disabled:opacity-40">Delete saved key</button> : null}
       </div>
       {credentialMessage ? <p role="status" className="mt-2 text-xs text-ink-secondary">{credentialMessage}</p> : null}
       </div>
-    </details>
+    </section> : null}
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3" aria-live="polite">
       {messages.map(message => <div key={message.id} className={message.role === "user" ? "ml-auto w-fit max-w-[94%] self-end rounded-xl rounded-br-sm bg-accent px-4 py-3 text-base text-white" : "mr-auto w-fit max-w-[98%] self-start rounded-xl rounded-bl-sm border border-line bg-canvas px-4 py-3 text-base text-ink"}>
         <p className="whitespace-pre-wrap break-words text-[1rem] leading-7">{message.text}</p>
@@ -141,7 +168,7 @@ export function CloudIntentAssistant({
         </div> : null}
         {message.intent ? <>
           {message.intent.relevantPaths.length ? <div className="mt-3 border-t border-line pt-2"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Relevant files</p><div className="flex flex-wrap gap-1.5">{message.intent.relevantPaths.map(path => <button key={path} onClick={() => onOpenFile(path)} className="max-w-full truncate rounded-md border border-line px-2 py-1 font-mono text-[10px] text-accent hover:bg-accent/5">{path}</button>)}</div></div> : null}
-          {message.intent.proposal ? <div className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Proposed plan</span><Badge tone="warning">Not executable</Badge></div><p className="mt-2 text-xs">{message.intent.proposal.summary}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-4 text-ink-secondary">{message.intent.proposal.steps.map((step,index)=><li key={index}>{step}</li>)}</ol><p className="mt-2 text-[10px] text-ink-muted">No repository changes have been made. Approving this plan only moves you to the review workspace; the actual operation still requires a separate explicit approval.</p><Button className="mt-3 w-full" size="sm" onClick={() => onNavigate("operations")}>Review operation</Button></div> : null}
+          {message.intent.proposal ? <div className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Proposed plan</span><Badge tone="warning">{message.intent.proposal.operationType === "close-pull-request" ? "Awaiting approval" : "Review required"}</Badge></div><p className="mt-2 text-xs">{message.intent.proposal.summary}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-4 text-ink-secondary">{message.intent.proposal.steps.map((step,index)=><li key={index}>{step}</li>)}</ol><p className="mt-2 text-[10px] text-ink-muted">{message.intent.proposal.operationType === "close-pull-request" ? "This action will close only the pull request shown above. GitHub will be rechecked before execution." : "No repository changes have been made. Review the operation before approving it."}</p>{message.intent.proposal.operationType === "close-pull-request" && message.intent.proposal.planId ? <div className="mt-3 grid grid-cols-2 gap-2"><Button size="sm" disabled={busy} onClick={() => void approveAssistantOperation(message.intent!.proposal!.planId!)}>Approve & close PR</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => void rejectAssistantOperation(message.intent!.proposal!.planId!)}>Reject</Button></div> : <Button className="mt-3 w-full" size="sm" onClick={() => onNavigate("operations")}>Review operation</Button>}</div> : null}
           <p className="mt-2 text-[10px] text-ink-muted">Confidence {Math.round(message.intent.confidence * 100)}% · {message.intent.provider}</p>
         </> : null}
       </div>)}
@@ -151,7 +178,7 @@ export function CloudIntentAssistant({
     <form className="shrink-0 border-t border-line p-4" onSubmit={event => { event.preventDefault(); void send(); }}>
       {error ? <p role="alert" className="mb-2 text-xs text-danger">{error}</p> : null}
       <label htmlFor="cloud-intent-input" className="sr-only">Ask about this repository</label>
-      <textarea id="cloud-intent-input" rows={5} maxLength={4000} value={input} onChange={event => setInput(event.target.value)} disabled={busy} placeholder="Ask about this repository…" className="gitintent-assistant-input min-h-44 w-full resize-y rounded-lg border border-line bg-canvas px-4 py-4 text-base leading-7 text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
+      <textarea id="cloud-intent-input" rows={2} maxLength={4000} value={input} onChange={event => setInput(event.target.value)} disabled={busy} placeholder="Ask about this repository…" className="gitintent-assistant-input min-h-20 w-full resize-y rounded-lg border border-line bg-canvas px-4 py-4 text-base leading-7 text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
       <Button className="mt-2 w-full" type="submit" disabled={!input.trim() || busy} loading={busy}>Send message</Button>
       <p className="mt-2 text-center text-xs text-ink-muted">Repository-aware · Changes require review and explicit approval</p>
     </form>
