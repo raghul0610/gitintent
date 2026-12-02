@@ -157,8 +157,8 @@ async function assistantIntent(a:any,uid:string,body:any){
     response=await fetch(providerConfig.url,{method:"POST",headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01"},signal:AbortSignal.timeout(20000),body:JSON.stringify({model,max_tokens:1200,temperature:0,system:systemPrompt,messages:[{role:"user",content:userPrompt}]})});
     if(response.ok){const payload=await response.json();raw=payload.content?.find((part:any)=>part.type==="text")?.text;}
    }else{
-    const endpoint=providerConfig.url+"/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key);
-    response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:userPrompt}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})});
+    const endpoint=providerConfig.url+"/"+encodeURIComponent(model)+":generateContent";
+    response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},signal:AbortSignal.timeout(20000),body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:userPrompt}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})});
     if(response.ok){const payload=await response.json();raw=payload.candidates?.[0]?.content?.parts?.map((part:any)=>part.text??"").join("");}
    }
    if(response!.ok&&typeof raw==="string"){
