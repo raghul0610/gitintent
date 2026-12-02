@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Icon } from "../../components/ui";
+import { Badge, Button } from "../../components/ui";
 import { askCloudAssistant, type CloudAssistantContext, type CloudAssistantIntent } from "./cloud-assistant";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
