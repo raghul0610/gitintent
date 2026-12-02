@@ -132,7 +132,15 @@ function ChangesView({
     setLoading(true);
     setError(null);
     fetchRepositoryDiff(repository.path, token, scope, selectedChange.path)
-      .then((result) => { if (active) setDiff(result); })
+      .then((result) => {
+        if (!active) return;
+        setDiff(result);
+        if (!selectedFilePath) {
+          const paths = [...new Set(result.patch.split("\n").filter((line) => line.startsWith("+++ b/")).map((line) => line.slice(6).replace(/^"|"$/g, "")))];
+          setCommitFilePaths(paths);
+          if (paths[0]) setSelectedFilePath(paths[0]);
+        }
+      })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load this diff."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -257,6 +265,7 @@ function HistoryView({ path, token, focusedCommitHash }: { path: string; token: 
   const [commits, setCommits] = useState<GitCommit[]>([]);
   const [selectedHash, setSelectedHash] = useState<string | null>(focusedCommitHash ?? null);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [commitFilePaths, setCommitFilePaths] = useState<string[]>([]);
   const [diff, setDiff] = useState<GitDiff | null>(null);
   const [loading, setLoading] = useState(true);
   const [diffLoading, setDiffLoading] = useState(false);
@@ -312,6 +321,7 @@ function HistoryView({ path, token, focusedCommitHash }: { path: string; token: 
           setCommits(result);
           setSelectedHash(focusedCommitHash && result.some((commit) => commit.hash === focusedCommitHash) ? focusedCommitHash : result[0]?.hash ?? null);
           setSelectedFilePath(null);
+          setCommitFilePaths([]);
         }
       })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load commit history."); })
@@ -321,6 +331,7 @@ function HistoryView({ path, token, focusedCommitHash }: { path: string; token: 
 
   useEffect(() => {
     setSelectedFilePath(null);
+    setCommitFilePaths([]);
   }, [selectedHash]);
 
   useEffect(() => {
@@ -447,7 +458,7 @@ function HistoryView({ path, token, focusedCommitHash }: { path: string; token: 
               <div className="mb-3 rounded-lg border border-line p-3">
                 <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Files changed in this commit</p>
                 <div className="space-y-1">
-                  {[...new Set(diff.patch.split("\n").filter((line) => line.startsWith("+++ b/")).map((line) => line.slice(6).replace(/^"|"$/g, "")))].map((filePath) => (
+                  {commitFilePaths.map((filePath) => (
                     <button
                       key={filePath}
                       type="button"
