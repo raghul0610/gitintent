@@ -45,11 +45,11 @@ describe("AppShell", () => {
 
   it("can hide and restore the intent assistant on wide layouts", () => {
     renderAppShell();
-    expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Intent chat assistant" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Hide intent assistant" }));
-    expect(screen.queryByRole("complementary", { name: "Intent assistant" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Intent chat assistant" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show intent assistant" }));
-    expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Intent chat assistant" })).toBeInTheDocument();
   });
 
   it("exposes the approval-gated operations workspace", () => {
