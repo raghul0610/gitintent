@@ -51,6 +51,32 @@ function result(input: {
 
 function ruleBasedInterpretation(request: string): InterpretedIntent {
   const normalized = request.toLowerCase().replace(/[^a-z0-9\s/-]/g, " ").replace(/\s+/g, " ").trim();
+  // Handle explicit repository questions before keyword scoring. These are read-only
+  // information requests, not ambiguous navigation or mutation intents.
+  if (/\\b(how many|count|number of)\\b.*\\b(branch|branches)\\b|\\b(branch|branches)\\b.*\\b(how many|count|number)\\b/.test(normalized)) {
+    return result({
+      kind: "information", domain: "local-git", destination: "branches",
+      capability: "list-branches", request, confidence: 0.99,
+      explanation: "I’ll inspect the repository’s local and remote branch references and report the counts.",
+      provider: "rules"
+    });
+  }
+  if (/\\b(latest|recent|last)\\b.*\\b(commits?|changes)\\b|\\b(show|list|inspect)\\b.*\\b(commits?|commit history)\\b/.test(normalized)) {
+    return result({
+      kind: "information", domain: "local-git", destination: "history",
+      capability: "recent-commits", request, confidence: 0.96,
+      explanation: "I’ll load recent commits and open the commit history workspace.",
+      provider: "rules"
+    });
+  }
+  if (/\\b(show|list|inspect|what are)\\b.*\\b(changes|modified files|working tree)\\b/.test(normalized)) {
+    return result({
+      kind: "information", domain: "local-git", destination: "changes",
+      capability: "working-tree-changes", request, confidence: 0.95,
+      explanation: "I’ll inspect the working-tree changes and open the Changes workspace.",
+      provider: "rules"
+    });
+  }
   if (!normalized) return result({
     kind: "clarification", domain: "general", capability: "empty-request", request, confidence: 0,
     clarification: "What would you like to accomplish in this repository?",
