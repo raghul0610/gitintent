@@ -1,6 +1,9 @@
 import type { IntentDestination, IntentDomain, InterpretedIntent } from "@gitintent/shared-contracts";
 
+export type IntentProviderKind = "openrouter" | "ollama";
+
 export interface IntentProviderConfig {
+  provider?: IntentProviderKind;
   baseUrl?: string;
   apiKey?: string;
   model?: string;
@@ -139,12 +142,17 @@ export async function interpretIntent(request: string, config: IntentProviderCon
     });
   }
 
-  if (!config.baseUrl || !config.apiKey || !config.model) return ruleBasedInterpretation(normalizedRequest);
+  if (!config.baseUrl || !config.model || (config.provider !== "ollama" && !config.apiKey)) {
+    return ruleBasedInterpretation(normalizedRequest);
+  }
 
   try {
     const response = await fetch(config.baseUrl.replace(/\/$/, "") + "/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + config.apiKey },
+      headers: {
+        "Content-Type": "application/json",
+        ...(config.apiKey ? { Authorization: "Bearer " + config.apiKey } : {})
+      },
       signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         model: config.model,
