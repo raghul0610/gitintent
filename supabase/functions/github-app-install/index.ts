@@ -353,9 +353,10 @@ async function assistantIntent(a:any,uid:string,body:any){
   const confidence=typeof parsed.confidence==="number"&&Number.isFinite(parsed.confidence)?Math.max(0,Math.min(1,parsed.confidence)):.5;
   const relevantPaths=Array.isArray(parsed.relevantPaths)?parsed.relevantPaths.filter((path:any)=>typeof path==="string"&&paths.includes(path)).slice(0,5):[];
   const steps=Array.isArray(parsed.proposal?.steps)?parsed.proposal.steps.filter((step:any)=>typeof step==="string").slice(0,5).map((step:string)=>step.slice(0,240)):[];
-  const proposal=parsed.kind==="operation-request"&&typeof parsed.proposal?.summary==="string"?{summary:parsed.proposal.summary.slice(0,300),steps:steps.length?steps:["Confirm the requested outcome and affected files.","Inspect current implementation and dependencies.","Prepare a scoped change proposal for explicit approval."],executable:false}:null;
-  answer=parsed.answer.slice(0,3000);
-  intent={kind:parsed.kind,destination:parsed.destination,confidence,explanation:answer,clarificationQuestion:typeof parsed.clarificationQuestion==="string"?parsed.clarificationQuestion.slice(0,500):null,relevantPaths,proposal,provider};
+  const unsupportedOperation=parsed.kind==="operation-request";
+  const proposal=null;
+  answer=unsupportedOperation?"I understood that you want a repository change, but I could not prepare a verified executable plan. I will not ask you to confirm an operation that has no server-side plan. The currently supported approved actions are closing an identified open pull request and editing one existing text file when you provide its exact path.":parsed.answer.slice(0,3000);
+  intent={kind:unsupportedOperation?"unsupported":parsed.kind,destination:parsed.destination,confidence,explanation:answer,clarificationQuestion:typeof parsed.clarificationQuestion==="string"?parsed.clarificationQuestion.slice(0,500):null,relevantPaths,proposal,provider};
  }else if(!answer){
   answer=intent.kind==="clarification"?(intent.clarificationQuestion??"Could you clarify what you want to know?"):intent.explanation;
   if(intent.kind==="operation-request"&&!intent.proposal)intent.proposal={summary:"Review the requested repository change.",steps:["Confirm the intended outcome and affected files.","Inspect the current implementation and dependencies.","Prepare a scoped change proposal for explicit approval."],executable:false};
