@@ -14,6 +14,8 @@ export function CloudIntentAssistant({
   onOpenFile: (path: string) => void;
 }) {
   const [input, setInput] = useState("");
+  const [openRouterApiKey, setOpenRouterApiKey] = useState("");
+  const [model, setModel] = useState("openai/gpt-4o-mini");
   const [messages, setMessages] = useState<Message[]>([{
     id: "welcome", role: "assistant",
     text: `I’m connected to ${repositoryName}. Ask about its structure, branches, commits, changes or pull requests. I can identify relevant files and prepare a proposal, but I won’t modify the repository.`
@@ -29,7 +31,7 @@ export function CloudIntentAssistant({
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
     setBusy(true);
     try {
-      const result = await askCloudAssistant(repositoryId, branch, request);
+      const result = await askCloudAssistant(repositoryId, branch, request, openRouterApiKey, model);
       const intent = result.intent;
       setMessages(current => [...current, {
         id: crypto.randomUUID(), role: "assistant",
@@ -56,6 +58,15 @@ export function CloudIntentAssistant({
       <div className="flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-lg bg-accent/10 text-accent"><Icon name="assistant" size="sm"/></span><h2 className="text-sm font-semibold">Intent assistant</h2></div>
       <Badge tone="neutral">Repository-aware</Badge>
     </header>
+    <section aria-label="AI model settings" className="shrink-0 border-b border-line p-3">
+      <div className="mb-2 flex items-center justify-between gap-2"><p className="text-xs font-semibold">Your AI provider</p><Badge tone={openRouterApiKey.trim() ? "success" : "warning"}>{openRouterApiKey.trim() ? "BYOK configured" : "Rules-only mode"}</Badge></div>
+      <label htmlFor="cloud-openrouter-key" className="mb-1 block text-[11px] text-ink-secondary">OpenRouter API key</label>
+      <input id="cloud-openrouter-key" aria-label="OpenRouter API key" type="password" autoComplete="off" value={openRouterApiKey} onChange={event => setOpenRouterApiKey(event.target.value)} placeholder="sk-or-v1-…" maxLength={512} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
+      <label htmlFor="cloud-openrouter-model" className="mb-1 mt-2 block text-[11px] text-ink-secondary">Model ID</label>
+      <input id="cloud-openrouter-model" aria-label="Model ID" value={model} onChange={event => setModel(event.target.value)} placeholder="provider/model-name" maxLength={160} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
+      <p className="mt-2 text-[10px] leading-4 text-ink-muted">Bring your own OpenRouter key and model. The key stays in this page's memory, is sent only to GitIntent over HTTPS for each request, and is never saved to your account or browser storage.</p>
+      <button type="button" onClick={() => setOpenRouterApiKey("")} disabled={!openRouterApiKey} className="mt-2 text-[10px] font-medium text-accent hover:underline disabled:opacity-40">Clear API key</button>
+    </section>
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" aria-live="polite">
       {messages.map(message => <div key={message.id} className={message.role === "user" ? "ml-5 self-end rounded-xl rounded-br-sm bg-accent px-3 py-2.5 text-sm text-white" : "mr-1 self-start rounded-xl rounded-bl-sm border border-line bg-canvas px-3 py-2.5 text-sm text-ink"}>
         <p className="whitespace-pre-wrap leading-5">{message.text}</p>
