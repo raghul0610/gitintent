@@ -429,6 +429,20 @@ async function approveCloudOperation(a:any,uid:string,body:any){
   const accessToken=await workspaceToken(Number(repository.github_installation_id),Number(repository.github_repository_id));
   const api=repoApiPath(repository.full_name);
   if(repository.full_name!==plan.repository_full_name||Number(repository.github_installation_id)!==Number(plan.installation_id))throw Error("Repository authorization changed. Plan is stale.");
+  if(plan.operation_type==="close-pull-request"){
+   const number=Number(plan.pull_request_number);
+   if(!Number.isSafeInteger(number)||number<=0||! /^[0-9a-f]{40}$/i.test(String(plan.pull_request_head_sha??"")))throw Error("Stored pull request plan is invalid.");
+   const current=await gh(api+"/pulls/"+number,accessToken);
+   if(Number(current.number)!==number||current.state!=="open"||current.merged_at)throw Error("The pull request is no longer open. No action was taken.");
+   if(String(current.head?.sha??"")!==String(plan.pull_request_head_sha))throw Error("The pull request changed after this plan was prepared. Refresh and prepare a new close plan.");
+   const closed=await gh(api+"/pulls/"+number,accessToken,{method:"PATCH",body:JSON.stringify({state:"closed"})});
+   if(closed.state!=="closed"||Number(closed.number)!==number)throw Error("GitHub did not confirm that the pull request was closed.");
+   const verified=await gh(api+"/pulls/"+number,accessToken);
+   if(verified.state!=="closed")throw Error("The pull request close could not be verified.");
+   await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
+   if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Pull request closed","Closed pull request #"+number+" after verifying its head SHA.");}
+   return {success:true,pullRequest:{number,title:verified.title,state:verified.state,url:verified.html_url}};
+  }
   const ref=await gh(api+"/git/ref/heads/"+encodeURIComponent(plan.target_branch),accessToken);
   if(ref.object?.sha!==plan.base_commit_sha){await a.from("cloud_operation_plans").update({status:"stale"}).eq("id",planId);throw Error("Branch HEAD changed after planning. Prepare a fresh diff.");}
   const base=await gh(api+"/git/commits/"+plan.base_commit_sha,accessToken),treeItems=[];
