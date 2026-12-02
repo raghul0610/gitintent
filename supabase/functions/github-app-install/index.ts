@@ -178,3 +178,97 @@ async function assistantIntent(a:any,uid:string,body:any){
   }catch{/* Keep deterministic fallback; credentials are never logged or persisted. */}
  }
 
+
+ return {intent,context};
+}
+
+function validRepositoryPath(path:string){
+ return typeof path==="string"&&path.length>0&&path.length<=1024&&!path.startsWith("/")&&!path.includes("\\")&&!/[\\u0000-\\u001f]/.test(path)&&path.split("/").every(part=>part&&part!=="."&&part!==".."&&!part.startsWith(".git"));
+}
+async function writeOperationEvent(a:any,uid:string,runId:string,sequence:number,status:string,step:string,message:string){
+ const {error}=await a.from("cloud_operation_events").insert({run_id:runId,user_id:uid,sequence,status,step,message});
+ if(error)throw Error("Could not record operation activity.");
+}
+async function createCloudOperationPlan(a:any,uid:string,body:any){
+ const repositoryId=Number(body.repository_id),branch=typeof body.branch==="string"?body.branch.trim():"",summary=typeof body.summary==="string"?body.summary.trim():"",message=typeof body.commit_message==="string"?body.commit_message.trim():"";
+ if(!branch||branch.length>255||branch.startsWith("-")||branch.includes("..")||/[~^:?*\\[\\]\\\\]/.test(branch))throw Error("Choose a valid target branch.");
+ if(!summary||summary.length>500||!message||message.length>200)throw Error("Provide a summary and commit message within the allowed limits.");
+ if(!Array.isArray(body.files)||body.files.length<1||body.files.length>20)throw Error("A plan must contain between 1 and 20 file edits.");
+ const repository=await connectedRepository(a,uid,repositoryId),accessToken=await workspaceToken(Number(repository.github_installation_id),repositoryId),api=repoApiPath(repository.full_name);
+ const ref=await gh(api+"/git/ref/heads/"+encodeURIComponent(branch),accessToken),baseSha=String(ref.object?.sha??"");
+ if(!/^[0-9a-f]{40}$/.test(baseSha))throw Error("Could not resolve the target branch HEAD.");
+ const baseCommit=await gh(api+"/git/commits/"+baseSha,accessToken);
+ let total=0;
+ const files=[];
+ for(const item of body.files){
+  const path=String(item?.path??""),content=typeof item?.content==="string"?item.content:null,expectedSha=item?.expected_sha===null?null:String(item?.expected_sha??"");
+  if(!validRepositoryPath(path)||content===null||content.length>200000||total+content.length>500000)throw Error("Invalid file edit. Paths must be repository-relative and text edits are limited to 500 KB total.");
+  if(expectedSha!==null&&!/^[0-9a-f]{40}$/.test(expectedSha))throw Error("Invalid expected file SHA.");
+  if(expectedSha===null){
+   const existing=await fetch("https://api.github.com"+api+"/contents/"+path.split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(branch),{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+accessToken,"X-GitHub-Api-Version":"2022-11-28"}});
+   if(existing.ok)throw Error("The proposed new file already exists: "+path);
+   if(existing.status!==404)throw Error("Could not validate new file path: "+path);
+  }else{
+   const current=await gh(api+"/contents/"+path.split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(branch),accessToken);
+   if(current.sha!==expectedSha)throw Error("File changed since it was read: "+path+". Refresh and prepare a new plan.");
+   if(current.encoding!=="base64"||typeof current.content!=="string")throw Error("Only existing text files can be edited.");
+   const old=decodeTextBase64(current.content);
+   if(old===content)throw Error("The proposed content is unchanged for "+path+".");
+  }
+  total+=content.length;
+  files.push({path,content,expected_sha:expectedSha});
+ }
+ const {data,error}=await a.from("cloud_operation_plans").insert({user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,repository_full_name:repository.full_name,target_branch:branch,base_commit_sha:baseSha,operation_type:"commit-files",summary,commit_message:message,files,status:"awaiting_approval",expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,summary,target_branch,base_commit_sha,status,expires_at,files").single();
+ if(error||!data)throw Error("Could not persist the operation plan.");
+ const run=await a.from("cloud_operation_runs").insert({user_id:uid,repository_id:repository.id,operation_type:"commit-files",summary,status:"awaiting_approval"}).select("id").single();
+ if(run.error||!run.data)throw Error("Could not create operation activity record.");
+ await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval","Plan ready","Review the proposed file changes and approve the commit.");
+ return {plan:{id:data.id,summary:data.summary,branch:data.target_branch,baseCommitSha:data.base_commit_sha,status:data.status,expiresAt:data.expires_at,files:(data.files??[]).map((file:any)=>({path:file.path,expectedSha:file.expected_sha,content:file.content}))},runId:run.data.id};
+}
+async function approveCloudOperation(a:any,uid:string,body:any){
+ const planId=typeof body.plan_id==="string"?body.plan_id:"";
+ if(!/^[0-9a-f-]{36}$/i.test(planId))throw Error("Invalid operation plan.");
+ const {data:plan,error}=await a.from("cloud_operation_plans").select("*").eq("id",planId).eq("user_id",uid).maybeSingle();
+ if(error||!plan)throw Error("Operation plan not found.");
+ if(plan.status!=="awaiting_approval")throw Error("This operation plan is no longer awaiting approval.");
+ if(Date.parse(plan.expires_at)<=Date.now()){await a.from("cloud_operation_plans").update({status:"expired"}).eq("id",planId);throw Error("This plan expired. Prepare a new plan.");}
+ const {data:run}=await a.from("cloud_operation_runs").select("id").eq("user_id",uid).eq("repository_id",plan.repository_id).eq("operation_type","commit-files").eq("summary",plan.summary).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ const {data:claimed,error:claimError}=await a.from("cloud_operation_plans").update({status:"executing",approved_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId).eq("user_id",uid).eq("status","awaiting_approval").gt("expires_at",new Date().toISOString()).select("*").maybeSingle();
+ if(claimError||!claimed)throw Error("This plan was already approved, rejected, or expired.");
+ const repository=await connectedRepository(a,uid,Number(plan.repository_id)),accessToken=await workspaceToken(Number(repository.github_installation_id),Number(repository.github_repository_id)),api=repoApiPath(repository.full_name);
+ try{
+  if(repository.full_name!==plan.repository_full_name||Number(repository.github_installation_id)!==Number(plan.installation_id))throw Error("Repository authorization changed. Plan is stale.");
+  const ref=await gh(api+"/git/ref/heads/"+encodeURIComponent(plan.target_branch),accessToken);
+  if(ref.object?.sha!==plan.base_commit_sha){await a.from("cloud_operation_plans").update({status:"stale"}).eq("id",planId);throw Error("Branch HEAD changed after planning. Prepare a fresh diff.");}
+  const base=await gh(api+"/git/commits/"+plan.base_commit_sha,accessToken),treeItems=[];
+  for(const file of plan.files as any[]){
+   if(!validRepositoryPath(file.path)||typeof file.content!=="string")throw Error("Stored plan contains an invalid file edit.");
+   if(file.expected_sha!==null){
+    const current=await gh(api+"/contents/"+file.path.split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(plan.target_branch),accessToken);
+    if(current.sha!==file.expected_sha)throw Error("File changed after planning: "+file.path+". No commit was created.");
+   }
+   const blob=await gh(api+"/git/blobs",accessToken,{method:"POST",body:JSON.stringify({content:file.content,encoding:"utf-8"})});
+   treeItems.push({path:file.path,mode:"100644",type:"blob",sha:blob.sha});
+  }
+  const tree=await gh(api+"/git/trees",accessToken,{method:"POST",body:JSON.stringify({base_tree:base.tree?.sha,tree:treeItems})});
+  const commit=await gh(api+"/git/commits",accessToken,{method:"POST",body:JSON.stringify({message:plan.commit_message,tree:tree.sha,parents:[plan.base_commit_sha]})});
+  const updated=await gh(api+"/git/refs/heads/"+encodeURIComponent(plan.target_branch),accessToken,{method:"PATCH",body:JSON.stringify({sha:commit.sha,force:false})});
+  if(updated.object?.sha!==commit.sha)throw Error("GitHub did not confirm the new branch HEAD.");
+  const verified=await gh(api+"/commits/"+commit.sha,accessToken);
+  if(verified.sha!==commit.sha||verified.parents?.[0]?.sha!==plan.base_commit_sha)throw Error("Commit verification failed.");
+  await a.from("cloud_operation_plans").update({status:"completed",result_commit_sha:commit.sha,completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
+  if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Commit verified","Created "+String(commit.sha).slice(0,7)+" on "+plan.target_branch+".");}
+  return {success:true,commit:{sha:commit.sha,url:verified.html_url,branch:plan.target_branch,message:plan.commit_message,files:(plan.files as any[]).map((file:any)=>file.path)}};
+ }catch(error){
+  await a.from("cloud_operation_plans").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",planId);
+  if(run){await a.from("cloud_operation_runs").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"failed","Execution failed",error instanceof Error?error.message.slice(0,500):"GitHub operation failed.");}
+  throw error;
+ }
+}
+if(req.method==="GET"&&action.startsWith("workspace-"))return json(await workspaceRequest(action,a,u.id,url),200,o);
+if(req.method==="POST"&&action==="assistant-intent"){const body=await req.json().catch(()=>({}));const result=await assistantIntent(a,u.id,body);return json(result,200,o);}
+if(req.method==="POST"&&action==="cloud-operation-plan"){const body=await req.json().catch(()=>({}));return json(await createCloudOperationPlan(a,u.id,body),201,o);}
+if(req.method==="POST"&&action==="cloud-operation-approve"){const body=await req.json().catch(()=>({}));return json(await approveCloudOperation(a,u.id,body),200,o);}
+return json({error:"Unsupported action."},404,o);
+}catch(error){const message=error instanceof Error?error.message:"Unexpected server error.";return json({error:message},400,o)}
+});
