@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge, Button } from "../../components/ui";
 import { askCloudAssistant, deleteProviderCredential, getProviderCredentialStatus, saveProviderCredential, type CloudAssistantContext, type CloudAssistantIntent, type ProviderCredentialStatus } from "./cloud-assistant";
 
@@ -28,6 +28,7 @@ export function CloudIntentAssistant({
   useEffect(() => { try { window.localStorage.setItem(historyKey, JSON.stringify(messages.slice(-100))); } catch { /* History remains available for this mounted session. */ } }, [historyKey, messages]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -41,6 +42,8 @@ export function CloudIntentAssistant({
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, busy]);
 
   async function saveKey() {
     if (!providerApiKey.trim() || credentialBusy) return;
@@ -108,8 +111,9 @@ export function CloudIntentAssistant({
       <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Intent assistant</h2></div>
       <Badge tone="neutral">Repository-aware</Badge>
     </header>
-    <section aria-label="AI model settings" className="shrink-0 border-b border-line p-3">
-      <div className="mb-2 flex items-center justify-between gap-2"><p className="text-sm font-semibold">Your AI provider</p><Badge tone={providerApiKey.trim() ? "warning" : savedCredential?.provider === provider ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : savedCredential?.provider === provider ? "Saved to account" : "Rules-only mode"}</Badge></div>
+    <details aria-label="AI model settings" className="shrink-0 border-b border-line p-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2"><span className="text-sm font-semibold">AI provider settings</span><Badge tone={providerApiKey.trim() ? "warning" : savedCredential?.provider === provider ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : savedCredential?.provider === provider ? "Saved to account" : "Rules-only mode"}</Badge></summary>
+      <div className="mt-3">
       <label htmlFor="cloud-model-provider" className="mb-1 block text-xs text-ink-secondary">Model provider</label>
       <select id="cloud-model-provider" aria-label="Model provider" value={provider} onChange={event => setProvider(event.target.value)} className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink">
         <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="together">Together AI</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option>
@@ -125,7 +129,8 @@ export function CloudIntentAssistant({
         {savedCredential?.provider === provider ? <button type="button" onClick={() => void removeSavedKey()} disabled={credentialBusy} className="px-2 py-2 text-sm font-medium text-danger disabled:opacity-40">Delete saved key</button> : null}
       </div>
       {credentialMessage ? <p role="status" className="mt-2 text-xs text-ink-secondary">{credentialMessage}</p> : null}
-    </section>
+      </div>
+    </details>
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3" aria-live="polite">
       {messages.map(message => <div key={message.id} className={message.role === "user" ? "ml-auto w-fit max-w-[94%] self-end rounded-xl rounded-br-sm bg-accent px-4 py-3 text-base text-white" : "mr-auto w-fit max-w-[98%] self-start rounded-xl rounded-bl-sm border border-line bg-canvas px-4 py-3 text-base text-ink"}>
         <p className="whitespace-pre-wrap break-words text-[1rem] leading-7">{message.text}</p>
@@ -141,6 +146,7 @@ export function CloudIntentAssistant({
         </> : null}
       </div>)}
       {busy ? <p role="status" className="px-2 text-xs text-ink-muted">Inspecting repository context…</p> : null}
+      <div ref={messagesEndRef} />
     </div>
     <form className="shrink-0 border-t border-line p-4" onSubmit={event => { event.preventDefault(); void send(); }}>
       {error ? <p role="alert" className="mb-2 text-xs text-danger">{error}</p> : null}
