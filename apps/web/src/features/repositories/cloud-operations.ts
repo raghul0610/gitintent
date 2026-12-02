@@ -38,3 +38,7 @@ export function createCloudOperationPlan(input: {
 export function approveCloudOperation(planId: string) {
   return operationRequest<{ success: boolean; commit: { sha: string; url: string; branch: string; message: string; files: string[] } }>("cloud-operation-approve", { plan_id: planId });
 }
+
+export function rejectCloudOperation(planId: string) {
+  return operationRequest<{ success: boolean; status: "rejected" }>("cloud-operation-reject", { plan_id: planId });
+}
