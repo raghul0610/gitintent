@@ -147,11 +147,21 @@
 - Relevant file suggestions must be exact paths returned by GitHub for the selected repository; users can open those files in the read-only file explorer.
 - Ambiguous requests receive one focused clarification rather than an invented action.
 - State-changing requests produce a non-executable proposal only. No file edits, Git operations, commits, branch changes or pull-request mutations are performed.
-- The optional OpenRouter provider runs server-side only when GITINTENT_OPENROUTER_API_KEY and GITINTENT_OPENROUTER_MODEL are configured as Supabase Edge Function secrets. Otherwise, deterministic routing remains available.
+- Each user supplies their own OpenRouter API key and model ID through the assistant UI (BYOK). GitIntent does not centrally provision or subsidize model usage.
+- The key is held only in page memory and sent in the authenticated HTTPS request to the Edge Function; it is not stored in Supabase, browser storage, account settings, or telemetry.
+- The Edge Function uses the submitted key only for that request, never returns or persists it, and falls back to deterministic routing when no key is supplied or the provider fails.
 - Only repository metadata, file paths and recent commit summaries are sent to the optional model. Repository file contents are not included in model prompts.
 - Model output is schema-checked, confidence is bounded, and suggested file paths are intersected with the actual repository tree.
-- Provider failures fall back to deterministic routing; browser clients never receive the OpenRouter key, GitHub installation token, or service-role credential.
+- Provider failures fall back to deterministic routing; browser clients never receive the GitHub installation token or service-role credential. User-provided OpenRouter keys are request-scoped and never persisted.
 - Tests cover navigation routing, clarification, relevant file opening, and non-executable operation proposals.
+
+## User-owned model credentials (Phase 12)
+
+- Every user brings an OpenRouter API key and selects a model ID in the assistant panel.
+- The key is held in React component memory only, cleared on page reload/unmount, and never written to localStorage, sessionStorage, cookies, Supabase tables, or telemetry.
+- The authenticated Edge Function validates request size and key/model formats, uses the submitted key for one OpenRouter request, and does not echo or persist credentials.
+- No key is shared between users or repositories. Users manage key revocation, provider access, and billing with OpenRouter.
+- Without a key, the assistant is explicitly in deterministic rules-only mode; it does not imply an LLM is available.
 
 ## Phase 13 boundary
 
