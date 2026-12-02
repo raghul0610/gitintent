@@ -290,7 +290,11 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
               {repository ? <Badge tone={repository.isClean ? "success" : "warning"}>{repository.isClean ? "Working tree clean" : `${repository.counts.total} change(s)`}</Badge> : <Badge tone="warning">Waiting for repository</Badge>}
             </div>
 
-            {repository ? (
+            {restoringWorkspace ? (
+              <Surface className="flex flex-1 items-center justify-center p-8 text-sm text-ink-secondary">
+                Restoring your previous repository connection…
+              </Surface>
+            ) : repository ? (
               <RepositoryWorkspace
                 repository={repository}
                 agentToken={agentToken ?? ""}
