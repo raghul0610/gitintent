@@ -183,7 +183,7 @@ async function assistantIntent(a:any,uid:string,body:any){
 }
 
 function validRepositoryPath(path:string){
- return typeof path==="string"&&path.length>0&&path.length<=1024&&!path.startsWith("/")&&!path.includes("\\")&&!/[\\u0000-\\u001f]/.test(path)&&path.split("/").every(part=>part&&part!=="."&&part!==".."&&!part.startsWith(".git"));
+ return typeof path==="string"&&path.length>0&&path.length<=1024&&!path.startsWith("/")&&!path.includes("\\")&&!/[\\u0000-\\u001f]/.test(path)&&path.split("/").every(part=>part&&part!=="."&&part!==".."&&part!==".git");
 }
 async function writeOperationEvent(a:any,uid:string,runId:string,sequence:number,status:string,step:string,message:string){
  const {error}=await a.from("cloud_operation_events").insert({run_id:runId,user_id:uid,sequence,status,step,message});
