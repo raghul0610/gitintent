@@ -38,9 +38,7 @@ export function CloudIntentAssistant({
       const intent = result.intent;
       setMessages(current => [...current, {
         id: crypto.randomUUID(), role: "assistant",
-        text: intent.kind === "clarification"
-          ? intent.clarificationQuestion ?? "Could you clarify what you want to do?"
-          : intent.explanation,
+        text: result.answer ?? (intent.kind === "clarification" ? intent.clarificationQuestion ?? "Could you clarify what you want to do?" : intent.explanation),
         intent,
         context: result.context
       }]);

@@ -18,7 +18,7 @@ export interface CloudAssistantContext {
   fileCount: number;
   recentCommits: Array<{ message: string; author: string; authoredAt: string | null; sha: string }>;
 }
-export interface CloudAssistantResponse { intent: CloudAssistantIntent; context: CloudAssistantContext }
+export interface CloudAssistantResponse { answer?: string; intent: CloudAssistantIntent; context: CloudAssistantContext }
 
 export async function askCloudAssistant(repositoryId: number, ref: string, request: string, provider: string, apiKey: string, model: string): Promise<CloudAssistantResponse> {
   if (!supabase) throw new Error("Supabase is not configured.");
