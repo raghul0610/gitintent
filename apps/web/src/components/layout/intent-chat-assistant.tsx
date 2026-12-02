@@ -1,7 +1,8 @@
 import { useState } from "react";
-import type { GitOperation, GitOperationPlan, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { GitBranch, GitCommit, GitOperation, GitOperationPlan, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { createRepositoryOperationPlan, executeRepositoryOperation, interpretRepositoryIntent, rejectRepositoryOperationPlan } from "../../features/repositories/local-agent-client";
 import { Badge, Button } from "../ui";
+import { fetchRepositoryBranches, fetchRepositoryCommits } from "../../features/repositories/local-agent-client";
 
 interface IntentChatAssistantProps {
   repository: RepositoryStatus | null;
@@ -12,7 +13,9 @@ interface IntentChatAssistantProps {
 
 type ChatMessage =
   | { id: string; role: "user" | "assistant"; text: string }
-  | { id: string; role: "assistant"; text: string; plan: GitOperationPlan };
+  | { id: string; role: "assistant"; text: string; plan: GitOperationPlan }
+  | { id: string; role: "assistant"; text: string; branches: GitBranch[] }
+  | { id: string; role: "assistant"; text: string; commits: GitCommit[] };
 
 function resolveOperation(text: string): GitOperation | null {
   const value = text.trim();
@@ -84,6 +87,39 @@ export function IntentChatAssistant({ repository, token, onRefresh, onIntent }: 
         append({ id: crypto.randomUUID(), role: "assistant", text: "I can’t safely map that request to a supported GitIntent capability yet. Try describing the repository outcome or use the Operations workspace." });
         return;
       }
+      if (intent.kind === "information" && repository && intent.capability === "list-branches") {
+        const branches = await fetchRepositoryBranches(repository.path, token);
+        const localCount = branches.filter((branch) => branch.kind === "local").length;
+        const remoteCount = branches.filter((branch) => branch.kind === "remote").length;
+        append({
+          id: crypto.randomUUID(), role: "assistant",
+          text: `This repository has ${branches.length} branch references: ${localCount} local and ${remoteCount} remote.`,
+          branches
+        });
+        return;
+      }
+      if (intent.kind === "information" && repository && intent.capability === "recent-commits") {
+        const commits = await fetchRepositoryCommits(repository.path, token, 10);
+        append({
+          id: crypto.randomUUID(), role: "assistant",
+          text: commits.length ? `I found ${commits.length} recent commits. I’ve opened the commit history workspace.` : "This repository does not have any commits yet.",
+          commits
+        });
+        return;
+      }
+      if (intent.kind === "information" && repository && intent.capability === "working-tree-changes") {
+        append({
+          id: crypto.randomUUID(), role: "assistant",
+          text: repository.changes.length
+            ? `There are ${repository.changes.length} changed files: ${repository.counts.staged} staged, ${repository.counts.unstaged} unstaged, and ${repository.counts.untracked} untracked. I’ve opened the Changes workspace.`
+            : "The working tree is clean. I’ve opened the Changes workspace."
+        });
+        return;
+      }
+      if (intent.kind === "information") {
+        append({ id: crypto.randomUUID(), role: "assistant", text: intent.explanation });
+        return;
+      }
       if (intent.kind === "operation-request") {
         if (!repository) {
           append({ id: crypto.randomUUID(), role: "assistant", text: "Connect a local repository first. I can identify the requested operation, but I need a repository before preparing a plan." });
@@ -152,6 +188,26 @@ export function IntentChatAssistant({ repository, token, onRefresh, onIntent }: 
         {messages.map((message) => (
           <div key={message.id} className={message.role === "user" ? "ml-5 self-end rounded-xl rounded-br-sm bg-accent px-3 py-2.5 text-sm text-white" : "mr-2 self-start rounded-xl rounded-bl-sm border border-line bg-surface px-3 py-2.5 text-sm text-ink"}>
             <p className="whitespace-pre-wrap leading-5">{message.text}</p>
+            {"branches" in message ? (
+              <div className="mt-3 space-y-2">
+                {message.branches.map((branch) => (
+                  <div key={branch.kind + ":" + branch.name} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="min-w-0 truncate font-mono">{branch.name}</span>
+                    <span className="shrink-0 text-[10px] text-ink-muted">{branch.kind}{branch.current ? " · current" : ""}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {"commits" in message ? (
+              <div className="mt-3 space-y-2">
+                {message.commits.map((commit) => (
+                  <div key={commit.hash} className="border-t border-line/70 pt-2">
+                    <p className="text-xs font-medium">{commit.subject}</p>
+                    <p className="mt-1 font-mono text-[10px] text-ink-muted">{commit.shortHash} · {new Date(commit.authoredAt).toLocaleDateString()}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {"plan" in message ? (
               <div className="mt-3 rounded-lg border border-line bg-canvas p-3">
                 <div className="flex items-center justify-between gap-2">
