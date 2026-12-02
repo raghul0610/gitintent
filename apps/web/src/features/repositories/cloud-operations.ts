@@ -42,3 +42,14 @@ export function approveCloudOperation(planId: string) {
 export function rejectCloudOperation(planId: string) {
   return operationRequest<{ success: boolean; status: "rejected" }>("cloud-operation-reject", { plan_id: planId });
 }
+
+export function generateCloudFileEdit(input: {
+  repositoryId: number; branch: string; path: string; request: string;
+  provider: string; apiKey: string; model: string;
+}) {
+  return operationRequest<{ proposal: { path: string; summary: string; content: string; expectedSha: string; original: string } }>(
+    "cloud-operation-generate",
+    { repository_id: input.repositoryId, branch: input.branch, path: input.path, request: input.request,
+      provider: input.provider, provider_api_key: input.apiKey.trim(), model: input.model.trim() }
+  );
+}
