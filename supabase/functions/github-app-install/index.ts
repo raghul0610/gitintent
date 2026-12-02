@@ -258,10 +258,12 @@ async function assistantIntent(a:any,uid:string,body:any){
    listed.push(...batch);
    if(batch.length<100)break;
   }
-  answer=listed.length?"Branches available in "+repository.full_name+" ("+listed.length+"):\\n\\n"+listed.map((item:any,index:number)=>(index+1)+". "+String(item.name??"Unknown branch")+(item.protected?" · protected":"")+" · "+String(item.commit?.sha??"").slice(0,7)).join("\\n"):"No branches were returned by GitHub for this repository.";
+  answer=listed.length?"Branches available in "+repository.full_name+" ("+listed.length+"):\n\n"+listed.map((item:any,index:number)=>(index+1)+". "+String(item.name??"Unknown branch")+(item.protected?" · protected":"")+" · "+String(item.commit?.sha??"").slice(0,7)).join("\n"):"No branches were returned by GitHub for this repository.";
   intent={...intent,kind:"information",destination:"branches",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
  }else if(asksOldest){
-  let cursor=head,steps=0;
+  const requestedHistoryRef=normalized.match(/\\b(?:in|on|from)\\s+([a-z0-9._/-]+)\\b/)?.[1]??ref;
+  const historyHead=requestedHistoryRef===ref?head:await gh(api+"/commits/"+encodeURIComponent(requestedHistoryRef),accessToken);
+  let cursor=historyHead,steps=0;
   while(steps<500){
    const parents=Array.isArray(cursor.parents)?cursor.parents:[];
    if(!parents.length){evidenceCommit=cursor;break;}
@@ -270,7 +272,7 @@ async function assistantIntent(a:any,uid:string,body:any){
    cursor=await gh(api+"/commits/"+parentSha,accessToken);steps++;
   }
   if(evidenceCommit){
-   answer="The oldest commit reachable from "+ref+" (following first-parent history) is \""+String(evidenceCommit.commit?.message??"").split("\n")[0]+"\".\n\nSHA: "+evidenceCommit.sha+"\nAuthor: "+String(evidenceCommit.commit?.author?.name??"Unknown")+"\nDate: "+String(evidenceCommit.commit?.author?.date??"Unknown")+".";
+   answer="The first commit on "+requestedHistoryRef+" (oldest commit reachable through first-parent history) is \""+String(evidenceCommit.commit?.message??"").split("\n")[0]+"\".\n\nSHA: "+evidenceCommit.sha+"\nAuthor: "+String(evidenceCommit.commit?.author?.name??"Unknown")+"\nDate: "+String(evidenceCommit.commit?.author?.date??"Unknown")+".";
    intent={...intent,kind:"information",destination:"history",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
   }else{
    answer="I could not confirm the oldest commit because the first-parent traversal reached its safety limit (500 commits) or GitHub returned incomplete ancestry. I won't label a partial result as the first commit.";
