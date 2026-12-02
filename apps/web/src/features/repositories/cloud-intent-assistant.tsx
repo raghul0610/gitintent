@@ -60,6 +60,7 @@ export function CloudIntentAssistant({
       setSavedCredential({ provider: saved.provider, model: saved.model, updatedAt: new Date().toISOString() });
       setProviderApiKey("");
       setCredentialMessage("API key encrypted and saved to your account.");
+      setSettingsOpen(false);
     } catch (reason) {
       setCredentialMessage(reason instanceof Error ? reason.message : "Could not save the API key.");
     } finally {
@@ -138,12 +139,12 @@ export function CloudIntentAssistant({
     }
   }
 
-  return <aside aria-label="Intent assistant" className="gitintent-assistant flex h-[min(86dvh,64rem)] min-h-[44rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 xl:col-start-2 xl:row-start-1 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
+  return <aside aria-label="Intent assistant" className="gitintent-assistant relative flex h-[min(86dvh,64rem)] min-h-[44rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 xl:col-start-3 xl:row-start-1 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
+    <header className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
       <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Intent assistant</h2></div>
       <div className="flex items-center gap-2"><Badge tone="neutral">Repository-aware</Badge><button type="button" aria-label="Assistant settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)} className="rounded-lg border border-line p-2 text-ink-secondary hover:bg-surface-hover"><Icon name="settings" size="sm"/></button></div>
     </header>
-    {settingsOpen ? <section aria-label="AI model settings" className="shrink-0 border-b border-line p-3">
+    {settingsOpen ? <section aria-label="AI model settings" className="absolute inset-x-0 bottom-0 top-14 z-30 overflow-y-auto border-b border-line bg-surface p-4 shadow-2xl">
       <div className="mb-3 flex items-center justify-between"><span className="text-sm font-semibold">AI provider settings</span><Badge tone={providerApiKey.trim() ? "warning" : savedCredential?.provider === provider ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : savedCredential?.provider === provider ? "Saved to account" : "Rules-only mode"}</Badge></div>
       <label htmlFor="cloud-model-provider" className="mb-1 block text-xs text-ink-secondary">Model provider</label>
       <select id="cloud-model-provider" aria-label="Model provider" value={provider} onChange={event => { const next = event.target.value; setProvider(next); setModel(current => !current || current === provider || current === "openrouter" ? (defaultModels[next] ?? "") : current); }} className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink">
