@@ -161,6 +161,27 @@ async function deleteProviderCredential(a:any,uid:string,body:any){
  return {deleted:true};
 }
 
+async function createClosePullRequestPlan(a:any,uid:string,repository:any,repositoryId:number,branch:string,branchHeadSha:string,pr:any){
+ const number=Number(pr.number),headSha=String(pr.head?.sha??"");
+ if(!Number.isSafeInteger(number)||number<=0||! /^[0-9a-f]{40}$/i.test(headSha))throw Error("GitHub did not return a valid pull request identity.");
+ if(pr.state!=="open"||pr.merged_at)throw Error("Only an open, unmerged pull request can be closed.");
+ const {data,error}=await a.from("cloud_operation_plans").insert({
+  user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,
+  github_repository_id:repository.github_repository_id,repository_full_name:repository.full_name,
+  target_branch:branch,base_commit_sha:branchHeadSha,operation_type:"close-pull-request",
+  summary:"Close pull request #"+number+": "+String(pr.title??"").slice(0,400),
+  commit_message:"Close pull request #"+number,files:[],pull_request_number:number,
+  pull_request_head_sha:headSha,status:"awaiting_approval",
+  expires_at:new Date(Date.now()+10*60*1000).toISOString()
+ }).select("id,summary,target_branch,base_commit_sha,status,expires_at,pull_request_number,pull_request_head_sha").single();
+ if(error||!data)throw Error("Could not prepare the pull request close operation.");
+ const run=await a.from("cloud_operation_runs").insert({user_id:uid,repository_id:repository.id,operation_type:"close-pull-request",summary:data.summary,status:"awaiting_approval"}).select("id").single();
+ if(run.error||!run.data)throw Error("Could not create operation activity record.");
+ await a.from("cloud_operation_plans").update({run_id:run.data.id}).eq("id",data.id).eq("user_id",uid);
+ await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval","Close pull request","Review the exact pull request and explicitly approve closing it.");
+ return {id:data.id,number,title:String(pr.title??""),url:String(pr.html_url??""),headSha,targetBranch:branch,status:data.status,expiresAt:data.expires_at,runId:run.data.id};
+}
+
 async function assistantIntent(a:any,uid:string,body:any){
  const repositoryId=Number(body.repository_id),ref=typeof body.ref==="string"?body.ref.trim():"",request=typeof body.request==="string"?body.request.trim():"";
  const provider=typeof body.provider==="string"?body.provider.trim():"";
@@ -190,7 +211,45 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksLatest=/\b(latest|newest|most recent|last)\b/.test(normalized)&&/\b(commit|commits|change|history)\b/.test(normalized);
  const asksRecent=/\b(recent|latest)\b/.test(normalized)&&/\b(commit|commits|history|log)\b/.test(normalized);
  let evidenceCommit:any=null;
- const asksBranches=/\\b(branch|branches|braches)\\b/.test(normalized)&&/\\b(what|which|list|show|all|every|available)\\b/.test(normalized);
+ const asksPullRequests=/\b(pull requests?|prs?)\b/.test(normalized);
+ const asksClosePullRequest=asksPullRequests&&/\b(close|shut)\b/.test(normalized);
+ const requestedPrNumber=Number(normalized.match(/#(\d+)/)?.[1]??0);
+ if(asksPullRequests){
+  let pullRequests:any[]=[];
+  if(requestedPrNumber){
+   const candidate=await gh(api+"/pulls/"+requestedPrNumber,accessToken).catch((error:any)=>{if(String(error).includes("404"))return null;throw error;});
+   if(candidate)pullRequests=[candidate];
+  }else{
+   for(let page=1;page<=10;page++){
+    const batch=await gh(api+"/pulls?state=open&per_page=100&sort=updated&direction=desc&page="+page,accessToken);
+    if(!Array.isArray(batch)||!batch.length)break;
+    pullRequests.push(...batch);
+    if(batch.length<100)break;
+   }
+  }
+  const openPullRequests=pullRequests.filter((pr:any)=>pr.state==="open"&&!pr.merged_at);
+  if(asksClosePullRequest){
+   let target:any=null;
+   if(requestedPrNumber)target=openPullRequests.find((pr:any)=>Number(pr.number)===requestedPrNumber)??null;
+   else if(openPullRequests.length===1)target=openPullRequests[0];
+   else{
+    const titleMatch=normalized.match(/(?:close|shut)\s+(?:the\s+)?(?:pull request|pr)\s+(.+)$/)?.[1]?.trim();
+    if(titleMatch)target=openPullRequests.find((pr:any)=>String(pr.title??"").toLowerCase()===titleMatch.replace(/^["']|["']$/g,""))??null;
+   }
+   if(!target){
+    answer=openPullRequests.length?"I found "+openPullRequests.length+" open pull requests. Which one should I prepare to close?\n\n"+openPullRequests.slice(0,30).map((pr:any)=>"#"+pr.number+" — "+pr.title+" ("+pr.head?.ref+" → "+pr.base?.ref+")").join("\n"):"There are no open pull requests to close in "+repository.full_name+".";
+    intent={...intent,kind:"clarification",destination:"pull-requests",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
+   }else{
+    const closePlan=await createClosePullRequestPlan(a,uid,repository,repositoryId,ref,headSha,target);
+    answer="I found pull request #"+closePlan.number+", \""+closePlan.title+"\". It is currently open. I prepared a close operation, but have not changed GitHub. Review the target and explicitly approve below.\n\n"+closePlan.url+"\nHead SHA: "+closePlan.headSha.slice(0,7)+"\nThis approval expires in 10 minutes.";
+    intent={...intent,kind:"operation-request",destination:"pull-requests",confidence:1,explanation:answer,clarificationQuestion:null,proposal:{summary:"Close pull request #"+closePlan.number+": "+closePlan.title,steps:["Verify the pull request title and target repository.","Approve to close this exact pull request on GitHub."],executable:false,operationType:"close-pull-request",planId:closePlan.id,pullRequestNumber:closePlan.number,pullRequestUrl:closePlan.url},provider:"repository-data"};
+   }
+  }else{
+   answer=openPullRequests.length?"Open pull requests in "+repository.full_name+" ("+openPullRequests.length+"):\n\n"+openPullRequests.slice(0,50).map((pr:any)=>"#"+pr.number+" — "+pr.title+" ("+pr.head?.ref+" → "+pr.base?.ref+") · "+(pr.draft?"draft":"ready for review")+" · updated "+String(pr.updated_at??"unknown")).join("\n"):"There are no open pull requests in "+repository.full_name+".";
+   intent={...intent,kind:"information",destination:"pull-requests",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
+  }
+ }else{
+  const asksBranches=/\b(branch|branches|braches)\b/.test(normalized)&&/\b(what|which|list|show|all|every|available)\b/.test(normalized);
  if(asksBranches){
   const listed:any[]=[];
   for(let page=1;page<=10;page++){
