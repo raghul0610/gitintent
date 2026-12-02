@@ -54,7 +54,7 @@ export function CloudIntentAssistant({
     }
   }
 
-  return <aside aria-label="Intent assistant" className="flex h-[min(76dvh,54rem)] min-h-[32rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
+  return <aside aria-label="Intent assistant" className="flex h-[min(76dvh,54rem)] min-h-[32rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 xl:sticky xl:top-0 xl:h-full xl:min-h-0">
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
       <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Intent assistant</h2></div>
       <Badge tone="neutral">Repository-aware</Badge>
