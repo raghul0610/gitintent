@@ -4,10 +4,15 @@ import { afterEach, describe, expect, it } from "vitest";
 
 afterEach(cleanup);
 import { AppShell } from "./app-shell";
+import { AuthProvider } from "../../features/auth/auth-provider";
+
+function renderAppShell() {
+  return render(<AuthProvider><AppShell /></AuthProvider>);
+}
 
 describe("AppShell", () => {
   it("renders the workspace landmarks and disconnected state", () => {
-    render(<AppShell />);
+    renderAppShell();
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
@@ -15,21 +20,21 @@ describe("AppShell", () => {
   });
 
   it("switches the active workspace section", () => {
-    render(<AppShell />);
+    renderAppShell();
     fireEvent.click(screen.getByRole("button", { name: "Branches" }));
     expect(screen.getByRole("heading", { name: "Branches", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("Inspect local and remote branch context.")).toBeInTheDocument();
   });
 
   it("exposes the Phase 4 repository navigation sections", () => {
-    render(<AppShell />);
+    renderAppShell();
     fireEvent.click(screen.getByRole("button", { name: "Stashes" }));
     expect(screen.getByRole("heading", { name: "Stashes", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
   });
 
   it("supports mobile navigation and closes it after section selection", () => {
-    render(<AppShell />);
+    renderAppShell();
     fireEvent.click(screen.getByRole("button", { name: "Open mobile workspace navigation" }));
     const mobileNavigation = screen.getByRole("navigation", { name: "Mobile workspace sections" });
     fireEvent.click(within(mobileNavigation).getByRole("button", { name: "History" }));
@@ -38,7 +43,7 @@ describe("AppShell", () => {
   });
 
   it("can hide and restore the intent assistant on wide layouts", () => {
-    render(<AppShell />);
+    renderAppShell();
     expect(screen.getByRole("complementary", { name: "Intent assistant" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Hide intent assistant" }));
     expect(screen.queryByRole("complementary", { name: "Intent assistant" })).not.toBeInTheDocument();
@@ -47,7 +52,7 @@ describe("AppShell", () => {
   });
 
   it("exposes the approval-gated operations workspace", () => {
-    render(<AppShell />);
+    renderAppShell();
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
     expect(screen.getByRole("heading", { name: "Operations", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("Prepare, review, and approve core Git operations.")).toBeInTheDocument();
