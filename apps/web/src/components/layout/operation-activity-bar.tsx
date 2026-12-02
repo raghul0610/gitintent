@@ -23,6 +23,7 @@ export function OperationActivityBar() {
     }
 
     let mounted = true;
+    setLoadError(null);
     const client = supabase;
     void client
       .from("cloud_operation_events")
@@ -43,7 +44,7 @@ export function OperationActivityBar() {
         table: "cloud_operation_events",
         filter: `user_id=eq.${user.id}`
       }, (payload) => {
-        const next = payload.new as OperationEvent;
+        const next = payload.new as CloudOperationEvent;
         if (!mounted) return;
         setEvents((current) => [next, ...current.filter((event) => event.id !== next.id)].slice(0, 8));
       })
