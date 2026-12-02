@@ -132,3 +132,12 @@ The selected model is called by the local agent through an OpenAI-compatible cha
 If no provider is configured or inference fails, GitIntent uses its deterministic rule-based fallback. The initial settings UI supports OpenRouter and Ollama; additional native provider adapters and dynamic model discovery can be added without changing the shared intent contract.
 
 Phase 6 identifies and routes intents only. Mutations still require the Phase 7 validated plan and explicit approval flow. Pull requests, issues, releases, and Actions are navigable destinations, but their GitHub data and operations are reserved for Phase 8.
+
+
+## Phase 7 — conversational planning and approval
+
+The intent assistant now presents a chat-style conversation in the client. For a bounded set of already implemented local Git handlers, it can turn an interpreted request into a server-validated operation plan and display the summary, risk, warnings, and expiry inline. The user must explicitly approve the exact plan before execution.
+
+The initial conversational operation adapter supports staging/unstaging all changes, commits with an explicit quoted message, named local branch create/switch/delete, and stash save/apply/pop/drop. If parameters are missing or the requested operation has no implemented typed handler, the assistant asks for clarification or directs the user to the Operations workspace instead of guessing. LLM output is never treated as executable Git arguments.
+
+Rejecting a plan now invalidates its server-side plan ID. Approval still revalidates the repository fingerprint and operation-specific references before executing, then verifies the resulting state. This phase does not add remote synchronization or GitHub API execution; those remain separate roadmap work.
