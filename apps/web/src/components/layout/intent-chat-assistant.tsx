@@ -180,6 +180,7 @@ export function IntentChatAssistant({ repository, token, onRefresh, onIntent }: 
           id="intent-chat-input"
           rows={3}
           value={input}
+          disabled={busy || Boolean(pendingPlanId)}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) void sendMessage(); }}
           maxLength={4000}
