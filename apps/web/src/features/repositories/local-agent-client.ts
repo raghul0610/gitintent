@@ -152,6 +152,13 @@ export async function executeRepositoryOperation(
   return result.result;
 }
 
+export async function rejectRepositoryOperationPlan(path: string, token: string, planId: string): Promise<void> {
+  await request<{ rejected: boolean }>("/v1/repositories/operations/reject", {
+    token,
+    body: { path, planId }
+  });
+}
+
 
 export async function interpretRepositoryIntent(requestText: string, token: string): Promise<InterpretedIntent> {
   const result = await request<{ intent: InterpretedIntent }>("/v1/intent/interpret", {
