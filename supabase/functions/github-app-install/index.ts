@@ -49,7 +49,10 @@ async function workspaceRequest(action:string,a:any,uid:string,url:URL){
  const ref=(url.searchParams.get("ref")??"").trim();
  if(action==="workspace-tree"){
   if(!ref||ref.length>255)throw Error("A valid branch or ref is required.");
-  const result=await gh(api+"/git/trees/"+encodeURIComponent(ref)+"?recursive=1",accessToken);
+  const commit=await gh(api+"/commits/"+encodeURIComponent(ref),accessToken);
+  const treeSha=commit.commit?.tree?.sha;
+  if(typeof treeSha!=="string"||!treeSha)throw Error("GitHub did not return a tree for this ref.");
+  const result=await gh(api+"/git/trees/"+treeSha+"?recursive=1",accessToken);
   const all=(result.tree??[]).filter((item:any)=>item.type==="blob"||item.type==="tree");
   return {entries:all.slice(0,3000).map((item:any)=>({path:item.path,type:item.type,size:item.size,sha:item.sha})),truncated:Boolean(result.truncated)||all.length>3000};
  }
