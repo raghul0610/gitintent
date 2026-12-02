@@ -160,7 +160,6 @@ export function CloudIntentAssistant({
         {savedCredential?.provider === provider ? <button type="button" onClick={() => void removeSavedKey()} disabled={credentialBusy} className="px-2 py-2 text-sm font-medium text-danger disabled:opacity-40">Delete saved key</button> : null}
       </div>
       {!encryptionConfigured ? <p role="status" className="mt-2 text-xs text-warning">Credential encryption is not configured on the server. Saving is disabled until the Supabase Edge Function secret is set and the function is deployed.</p> : null}{credentialMessage ? <p role="status" className="mt-2 text-xs text-ink-secondary">{credentialMessage}</p> : null}
-      </div>
     </section> : null}
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3" aria-live="polite">
       {messages.map(message => <div key={message.id} className={message.role === "user" ? "ml-auto w-fit max-w-[94%] self-end rounded-xl rounded-br-sm bg-accent px-4 py-3 text-base text-white" : "mr-auto w-fit max-w-[98%] self-start rounded-xl rounded-bl-sm border border-line bg-canvas px-4 py-3 text-base text-ink"}>
