@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Surface } from "../../components/ui";
 import { getCloudFile } from "./github-cloud-workspace";
-import { approveCloudOperation, createCloudOperationPlan, type CloudOperationPlan } from "./cloud-operations";
+import { approveCloudOperation, createCloudOperationPlan, rejectCloudOperation, type CloudOperationPlan } from "./cloud-operations";
 
 export function CloudOperationComposer({ repository, branch, onCompleted }: {
   repository: ConnectedRepository; branch: string; onCompleted: () => void;
@@ -44,7 +44,7 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
       setError(reason instanceof Error ? reason.message : "Could not prepare the cloud operation.");
     } finally { setBusy(false); }
   }
-  async function approve() {
+  async function reject() {\n    if (!plan) return;\n    setBusy(true); setError(null);\n    try { await rejectCloudOperation(plan.id); setPlan(null); setNotice("Plan rejected. No repository changes were made."); }\n    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not reject the plan."); }\n    finally { setBusy(false); }\n  }\n  async function approve() {
     if (!plan) return;
     setBusy(true); setError(null); setNotice(null);
     try {
@@ -76,7 +76,7 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{plan.summary}</h3><Badge tone="warning">Awaiting approval</Badge></div>
       <p className="mt-1 text-xs text-ink-muted">Branch {plan.branch} · base {plan.baseCommitSha.slice(0, 7)} · expires {new Date(plan.expiresAt).toLocaleTimeString()}</p>
       {plan.files.map(file => <div key={file.path} className="mt-3"><p className="mb-2 font-mono text-xs">{file.path}</p><div className="grid gap-2 lg:grid-cols-2"><div><p className="mb-1 text-[10px] font-semibold text-danger">CURRENT</p><pre className="max-h-64 overflow-auto rounded-lg bg-danger/5 p-3 text-[10px] leading-4">{original}</pre></div><div><p className="mb-1 text-[10px] font-semibold text-success">PROPOSED</p><pre className="max-h-64 overflow-auto rounded-lg bg-success/5 p-3 text-[10px] leading-4">{file.content}</pre></div></div></div>)}
-      <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" disabled={busy} loading={busy} onClick={() => void approve()}>Approve and create commit</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => setPlan(null)}>Reject</Button></div>
+      <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" disabled={busy} loading={busy} onClick={() => void approve()}>Approve and create commit</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => void reject()}>Reject</Button></div>
       <p className="mt-2 text-[10px] text-ink-muted">Approval creates a new commit on the selected branch. It does not merge or force-push.</p>
     </div> : null}
   </Surface>;
