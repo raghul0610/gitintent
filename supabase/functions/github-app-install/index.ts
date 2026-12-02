@@ -147,7 +147,7 @@ async function providerCredentialStatus(a:any,uid:string){
  return {credential:data?{provider:data.provider,model:data.model,updatedAt:data.updated_at}:null,encryptionConfigured:credentialKeyBytesSafe()};
 }
 async function saveProviderCredential(a:any,uid:string,body:any){
- const provider=typeof body.provider==="string"?body.provider.trim():"",model=typeof body.model==="string"?body.model.trim():"",apiKey=typeof body.provider_api_key==="string"?body.provider_api_key.trim():"";
+ const provider=typeof body.provider==="string"?body.provider.trim():"",model=typeof body.model==="string"?body.model.trim():"",apiKey=(typeof body.provider_api_key==="string"?body.provider_api_key.trim():"").replace(/^Bearer\\s+/i,"").trim();
  if(!providerCredentialConfigs[provider]||apiKey.length<12||apiKey.length>512||!model||model.length>160)throw Error("Choose a supported provider, enter a valid API key, and provide its model ID.");
  const encrypted=await encryptProviderCredential(uid,provider,apiKey);
  const {error}=await a.from("user_provider_credentials").upsert({user_id:uid,provider,model,ciphertext:encrypted.ciphertext,iv:encrypted.iv,updated_at:new Date().toISOString()},{onConflict:"user_id"});
@@ -186,9 +186,9 @@ async function createClosePullRequestPlan(a:any,uid:string,repository:any,reposi
 async function assistantIntent(a:any,uid:string,body:any){
  const repositoryId=Number(body.repository_id),ref=typeof body.ref==="string"?body.ref.trim():"",request=typeof body.request==="string"?body.request.trim():"";
  const provider=typeof body.provider==="string"?body.provider.trim():"";
- const suppliedApiKey=typeof body.provider_api_key==="string"?body.provider_api_key.trim():"";
+ const suppliedApiKey=(typeof body.provider_api_key==="string"?body.provider_api_key.trim():"").replace(/^Bearer\\s+/i,"").trim();
  const savedCredential=suppliedApiKey?null:await loadProviderCredential(a,uid,provider);
- const userApiKey=suppliedApiKey||savedCredential?.apiKey||"";
+ const userApiKey=(suppliedApiKey||savedCredential?.apiKey||"").replace(/^Bearer\\s+/i,"").trim();
  const userModel=(typeof body.model==="string"?body.model.trim():"")||savedCredential?.model||"";
  const providerConfig=providerCredentialConfigs[provider];
  if(userApiKey.length>512||userModel.length>160)throw Error("Model credentials or model ID exceed the allowed length.");
