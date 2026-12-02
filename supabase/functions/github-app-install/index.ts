@@ -1,133 +1,28 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": Deno.env.get("GITINTENT_WEB_ORIGIN") ?? "http://localhost:5173",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Vary": "Origin",
-};
-
-const APP_ID = Deno.env.get("GITHUB_APP_ID") ?? "";
-const APP_SLUG = Deno.env.get("GITHUB_APP_SLUG") ?? "gitintent-cloud";
-const PRIVATE_KEY = (Deno.env.get("GITHUB_APP_PRIVATE_KEY") ?? "").replace(/\\n/g, "\n");
-const CLIENT_ID = Deno.env.get("GITHUB_APP_CLIENT_ID") ?? "";
-const CLIENT_SECRET = Deno.env.get("GITHUB_APP_CLIENT_SECRET") ?? "";
-const STATE_SECRET = Deno.env.get("GITHUB_INSTALL_STATE_SECRET") ?? "";
-
-function response(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-}
-function base64Url(bytes: Uint8Array) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
-}
-async function signJwt() {
-  if (!APP_ID || !PRIVATE_KEY) throw new Error("GitHub App credentials are not configured.");
-  const pem = PRIVATE_KEY.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
-  const keyBytes = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey("pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64Url(new TextEncoder().encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
-  const payload = base64Url(new TextEncoder().encode(JSON.stringify({ iat: now - 30, exp: now + 8 * 60, iss: APP_ID })));
-  const input = `${header}.${payload}`;
-  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(input)));
-  return `${input}.${base64Url(signature)}`;
-}
-async function github(path: string, init: RequestInit = {}, token?: string) {
-  const jwt = token ?? await signJwt();
-  const res = await fetch(`https://api.github.com${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${jwt}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      ...(init.headers ?? {}),
-    },
-  });
-  const text = await res.text();
-  let data: any;
-  try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }
-  if (!res.ok) throw new Error(data.message ?? `GitHub API returned ${res.status}`);
-  return data;
-}
-async function getUserClient(req: Request) {
-  const auth = req.headers.get("Authorization") ?? "";
-  if (!auth.startsWith("Bearer ")) throw new Error("Missing Supabase access token.");
-  const url = Deno.env.get("SUPABASE_URL")!;
-  const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
-  const secret = keys.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!secret) throw new Error("Supabase server secret is not configured.");
-  const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-  const token = auth.slice(7);
-  const { data, error } = await admin.auth.getUser(token);
-  if (error || !data.user) throw new Error("Your session is invalid or expired.");
-  return { admin, user: data.user };
-}
-async function hmac(value: string) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(STATE_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return base64Url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value))));
-}
-async function createInstallState(admin: any, userId: string) {
-  if (!STATE_SECRET || STATE_SECRET.length < 32) throw new Error("Installation state secret is not configured.");
-  const nonce = crypto.randomUUID();
-  const expires = new Date(Date.now() + 10 * 60_000).toISOString();
-  const digest = await hmac(nonce);
-  const { error } = await admin.from("github_installation_states").insert({ state_hash: digest, user_id: userId, expires_at: expires });
-  if (error) throw new Error("Could not create a secure installation session.");
-  return nonce;
-}
-async function validateInstallation(installationId: number, userAccessToken: string) {
-  // GitHub validates the user's token and the app installation relationship.
-  const installation = await github(`/user/installations/${installationId}`, {}, userAccessToken);
-  const app = await github(`/app`);
-  if (Number(app.id) !== Number(APP_ID)) throw new Error("The installation belongs to a different GitHub App.");
-  return installation;
-}
-
-Deno.serve(async (req) => {
-  const origin = req.headers.get("Origin");
-  const allowed = Deno.env.get("GITINTENT_WEB_ORIGIN") ?? "http://localhost:5173";
-  if (origin && origin !== allowed) return response({ error: "Origin not allowed." }, 403);
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  try {
-    const { admin, user } = await getUserClient(req);
-    if (req.method === "GET") {
-      const url = new URL(req.url);
-      const action = url.searchParams.get("action");
-      if (action === "start") {
-        const nonce = await createInstallState(admin, user.id);
-        const redirect = `https://github.com/apps/${APP_SLUG}/installations/new?state=${encodeURIComponent(nonce)}`;
-        return response({ url: redirect });
-      }
-      if (action === "complete") {
-        const installationId = Number(url.searchParams.get("installation_id"));
-        const state = url.searchParams.get("state") ?? "";
-        if (!Number.isSafeInteger(installationId) || installationId <= 0 || !state) return response({ error: "Invalid installation response." }, 400);
-        const digest = await hmac(state);
-        const { data: stateRow, error: stateError } = await admin.from("github_installation_states")
-          .select("state_hash,user_id,expires_at,consumed_at").eq("state_hash", digest).eq("user_id", user.id).maybeSingle();
-        if (stateError || !stateRow || stateRow.consumed_at || new Date(stateRow.expires_at).getTime() <= Date.now()) {
-          return response({ error: "Installation session is invalid, expired, or already used. Start again from GitIntent." }, 400);
-        }
-        // OAuth user token is required to establish that the installation belongs to this signed-in user.
-        const { data: identity } = await admin.auth.getUser(req.headers.get("Authorization")!.slice(7));
-        const githubIdentity = identity.user?.app_metadata?.provider === "github" ? identity.user : null;
-        const providerToken = githubIdentity ? (await admin.auth.admin.getUserById(user.id)).data.user?.identities?.find((i: any) => i.provider === "github") : null;
-        // Supabase does not expose provider access tokens through the user record. The user must complete
-        // the dedicated GitHub App user authorization step before installation can be securely bound.
-        if (!CLIENT_ID || !CLIENT_SECRET || !providerToken) return response({ error: "GitHub App user authorization is not configured. Complete the GitHub App authorization flow first." }, 409);
-        return response({ error: "GitHub App user access-token exchange is required before trusting installation_id. Configure the App's OAuth callback and use the backend OAuth code exchange before retrying." }, 501);
-      }
-      return response({ error: "Unknown action." }, 400);
-    }
-    if (req.method === "POST") {
-      return response({ error: "Repository listing is enabled after a verified installation is linked." }, 409);
-    }
-    return response({ error: "Method not allowed." }, 405);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unexpected server error.";
-    return response({ error: message }, 400);
-  }
-});
+const APP_ID=Deno.env.get("GITHUB_APP_ID")??"";
+const APP_SLUG=Deno.env.get("GITHUB_APP_SLUG")??"gitintent-cloud";
+const PRIVATE_KEY=(Deno.env.get("GITHUB_APP_PRIVATE_KEY")??"").replace(/\\n/g,"\n");
+const STATE_SECRET=Deno.env.get("GITHUB_INSTALL_STATE_SECRET")??"";
+const SUPABASE_URL=Deno.env.get("SUPABASE_URL")??"";
+const SUPABASE_SECRET=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??(()=>{try{return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")??"{}").default??""}catch{return ""}})();
+const origins=(Deno.env.get("GITINTENT_WEB_ORIGIN")??"http://localhost:5173").split(",").map(x=>x.trim()).filter(Boolean);
+function json(body:unknown,status=200,origin=origins[0]??"*"){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Vary":"Origin","Cache-Control":"no-store"}})}
+function b64u(bytes:Uint8Array){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_")}
+function len(n:number){return n<128?[n]:n<256?[0x81,n]:[0x82,(n>>8)&255,n&255]}
+function pkcs8(raw:Uint8Array){const alg=[0x30,0x0d,0x06,0x09,0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x01,0x01,0x05,0x00];const oct=[0x04,...len(raw.length),...raw];const body=new Uint8Array([0x02,0x01,0x00,...alg,...oct]);return new Uint8Array([0x30,...len(body.length),...body])}
+async function jwt(){if(!APP_ID||!PRIVATE_KEY)throw Error("GitHub App credentials are missing from Supabase secrets.");const rsa=PRIVATE_KEY.includes("BEGIN RSA PRIVATE KEY");const body=PRIVATE_KEY.replace(/-----BEGIN (?:RSA )?PRIVATE KEY-----|-----END (?:RSA )?PRIVATE KEY-----|\s/g,"");const raw=Uint8Array.from(atob(body),c=>c.charCodeAt(0));const key=await crypto.subtle.importKey("pkcs8",rsa?pkcs8(raw):raw,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);const now=Math.floor(Date.now()/1000);const h=b64u(new TextEncoder().encode(JSON.stringify({alg:"RS256",typ:"JWT"})));const p=b64u(new TextEncoder().encode(JSON.stringify({iat:now-30,exp:now+480,iss:APP_ID})));const input=h+"."+p;const sig=new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,new TextEncoder().encode(input)));return input+"."+b64u(sig)}
+async function gh(path:string,token:string,init:RequestInit={}){const r=await fetch("https://api.github.com"+path,{...init,headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28",...(init.headers??{})}});const t=await r.text();let d:any={};try{d=t?JSON.parse(t):{}}catch{}if(!r.ok)throw Error(d.message??"GitHub API error "+r.status);return d}
+function admin(){if(!SUPABASE_URL||!SUPABASE_SECRET)throw Error("Supabase server credentials missing. Configure SUPABASE_SERVICE_ROLE_KEY for this function.");return createClient(SUPABASE_URL,SUPABASE_SECRET,{auth:{persistSession:false,autoRefreshToken:false}})}
+async function auth(req:Request){const h=req.headers.get("Authorization")??"";if(!h.startsWith("Bearer "))throw Error("Sign in to GitIntent first.");const a=admin();const {data,error}=await a.auth.getUser(h.slice(7));if(error||!data.user)throw Error("GitIntent session invalid or expired.");return {a,u:data.user}}
+async function digest(s:string){if(STATE_SECRET.length<32)throw Error("GITHUB_INSTALL_STATE_SECRET must be at least 32 characters.");const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(STATE_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return b64u(new Uint8Array(await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(s))))}
+async function token(id:number){return (await gh("/app/installations/"+id+"/access_tokens",await jwt(),{method:"POST",body:"{}"})).token as string}
+async function repos(id:number){const t=await token(id),out:any[]=[];for(let p=1;p<=10;p++){const d=await gh("/installation/repositories?per_page=100&page="+p,t);out.push(...(d.repositories??[]));if(!d.repositories?.length||out.length>=Number(d.total_count??0))break}return out}
+async function owned(a:any,uid:string,id:number){if(!Number.isSafeInteger(id)||id<=0)throw Error("Invalid installation ID.");const {data,error}=await a.from("github_app_installations").select("installation_id,account_login,account_type,repository_selection,suspended_at").eq("user_id",uid).eq("installation_id",id).maybeSingle();if(error||!data)throw Error("Installation is not linked to this GitIntent account.");if(data.suspended_at)throw Error("GitHub App installation is suspended.");return data}
+Deno.serve(async req=>{const origin=req.headers.get("Origin")??"";if(origin&&!origins.includes(origin))return json({error:"Origin not allowed."},403);const o=origin||origins[0]||"*";if(req.method==="OPTIONS")return new Response("ok",{headers:{"Access-Control-Allow-Origin":o,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Vary":"Origin"}});try{const url=new URL(req.url),action=url.searchParams.get("action")??"",{a,u}=await auth(req);
+if(req.method==="GET"&&action==="start"){const state=b64u(crypto.getRandomValues(new Uint8Array(32))),{error}=await a.from("github_installation_states").insert({state_hash:await digest(state),user_id:u.id,expires_at:new Date(Date.now()+600000).toISOString()});if(error)throw Error("Could not start secure installation session.");return json({url:"https://github.com/apps/"+APP_SLUG+"/installations/new?state="+encodeURIComponent(state)},200,o)}
+if(req.method==="POST"&&action==="complete"){const b=await req.json().catch(()=>({})),id=Number(b.installation_id),state=typeof b.state==="string"?b.state:"";if(!Number.isSafeInteger(id)||id<=0||state.length<32||state.length>256)return json({error:"Invalid installation response."},400,o);const hash=await digest(state),{data:s}=await a.from("github_installation_states").select("expires_at,consumed_at").eq("state_hash",hash).eq("user_id",u.id).maybeSingle();if(!s||s.consumed_at||Date.parse(s.expires_at)<=Date.now())return json({error:"Installation state invalid, expired, or already used. Restart installation."},400,o);const inst=await gh("/app/installations/"+id,await jwt());if(Number(inst.id)!==id||Number(inst.app_id)!==Number(APP_ID)||!inst.account?.login)return json({error:"GitHub did not verify this GitIntent App installation."},403,o);if(inst.suspended_at)return json({error:"Installation suspended."},409,o);const {data:existing}=await a.from("github_app_installations").select("user_id").eq("installation_id",id).maybeSingle();if(existing&&existing.user_id!==u.id)return json({error:"Installation already belongs to another GitIntent user."},409,o);const {data:consumed}=await a.from("github_installation_states").update({consumed_at:new Date().toISOString()}).eq("state_hash",hash).eq("user_id",u.id).is("consumed_at",null).gt("expires_at",new Date().toISOString()).select("state_hash").maybeSingle();if(!consumed)return json({error:"Installation state already consumed."},409,o);const {error}=await a.from("github_app_installations").upsert({user_id:u.id,installation_id:id,account_login:inst.account.login,account_type:inst.account.type,repository_selection:inst.repository_selection,suspended_at:inst.suspended_at,updated_at:new Date().toISOString()},{onConflict:"installation_id"});if(error)throw Error("Could not persist verified installation.");return json({installation:{installation_id:id,account_login:inst.account.login,account_type:inst.account.type,repository_selection:inst.repository_selection}},200,o)}
+if(req.method==="GET"&&action==="installations"){const {data,error}=await a.from("github_app_installations").select("installation_id,account_login,account_type,repository_selection,suspended_at,created_at").eq("user_id",u.id).order("created_at",{ascending:false});if(error)throw Error("Could not load installations.");return json({installations:data??[]},200,o)}
+if(req.method==="GET"&&action==="repositories"){const id=Number(url.searchParams.get("installation_id")),installation=await owned(a,u.id,id),list=await repos(id);return json({installation,repositories:list.map(r=>({id:r.id,name:r.name,full_name:r.full_name,private:r.private,visibility:r.visibility??(r.private?"private":"public"),default_branch:r.default_branch,html_url:r.html_url,owner:{login:r.owner.login},installation_id:id}))},200,o)}
+if(req.method==="POST"&&action==="connect"){const b=await req.json().catch(()=>({})),id=Number(b.installation_id),ids=Array.isArray(b.repository_ids)?b.repository_ids.map(Number):[];if(!Number.isSafeInteger(id)||id<=0||!ids.length||ids.length>100||ids.some((n:number)=>!Number.isSafeInteger(n)||n<=0)||new Set(ids).size!==ids.length)return json({error:"Choose 1–100 unique repositories."},400,o);await owned(a,u.id,id);const list=await repos(id),map=new Map(list.map(r=>[Number(r.id),r])),selected=ids.map((n:number)=>map.get(n));if(selected.some(r=>!r))return json({error:"A selected repository is not accessible to this installation."},403,o);const rows=selected.map((r:any)=>({user_id:u.id,github_repository_id:r.id,github_installation_id:id,full_name:r.full_name,owner_login:r.owner.login,repository_name:r.name,default_branch:r.default_branch??null,visibility:r.visibility??(r.private?"private":"public"),html_url:r.html_url,updated_at:new Date().toISOString()}));const {error}=await a.from("connected_repositories").upsert(rows,{onConflict:"user_id,github_repository_id"});if(error)throw Error("Could not save selected repositories.");return json({connected:rows.length},200,o)}
+return json({error:"Unsupported action."},404,o)}catch(e){return json({error:e instanceof Error?e.message:"Unexpected server error."},400,origin||origins[0]||"*")}});
