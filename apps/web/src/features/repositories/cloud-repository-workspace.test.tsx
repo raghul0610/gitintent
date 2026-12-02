@@ -31,6 +31,14 @@ describe("CloudRepositoryWorkspace",()=>{
   expect(await screen.findByText("export default function App() {}")).toBeInTheDocument();
   expect(screen.getByText(/read only/)).toBeInTheDocument();
  });
+ it("exposes the approval-first Operations workspace without offering unsupported cloud mutations",async()=>{
+  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Operations"}));
+  expect(screen.getByRole("heading",{name:"Approval-first operations"})).toBeInTheDocument();
+  expect(screen.getByText(/does not have an isolated Git worker/)).toBeInTheDocument();
+  expect(screen.getByText("Stage / unstage changes")).toBeInTheDocument();
+  expect(screen.getAllByText("Not available").length).toBeGreaterThan(0);
+ });
  it("compares a selected branch with the default branch",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
   await screen.findByRole("option",{name:"feature/demo"});
