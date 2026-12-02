@@ -91,7 +91,7 @@ type AssistantDestination="overview"|"files"|"branches"|"history"|"changes"|"pul
 const assistantDestinations:AssistantDestination[]=["overview","files","branches","history","changes","pull-requests","general"];
 function assistantFallback(request:string,paths:string[],repository:string,ref:string){
  const text=request.toLowerCase();
- const operation=/\b(create|make|write|edit|modify|update|implement|fix|refactor|delete|remove|stage|unstage|stash|apply|pop|drop|merge|rebase|reset|revert|push|publish)\b/.test(text)||(/\bcommit\b/.test(text)&&/\b(create|make|write|commit)\s+(a\s+)?(new\s+)?commit\b|\bcommit\s+(this|these|the changes|my changes)\b/.test(text));
+ const operation=/\b(create|make|write|edit|modify|update|implement|fix|refactor|delete|remove|close|reopen|stage|unstage|stash|apply|pop|drop|merge|rebase|reset|revert|push|publish)\b/.test(text)||(/\bcommit\b/.test(text)&&/\b(create|make|write|commit)\s+(a\s+)?(new\s+)?commit\b|\bcommit\s+(this|these|the changes|my changes)\b/.test(text));
  const scores:Array<{destination:AssistantDestination;terms:string[]}>=[
   {destination:"pull-requests",terms:["pull request","pull requests","pr ","review","merge request"]},
   {destination:"branches",terms:["branch","branches","checkout","switch branch"]},
@@ -288,6 +288,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  }else if(asksRecent){
   answer="Recent commits on "+ref+":\n\n"+recent.map((item:any,index:number)=>(index+1)+". "+item.message.split("\n")[0]+" — "+item.author+" · "+String(item.authoredAt??"Unknown date")+" · "+item.sha.slice(0,7)).join("\n");
   intent={...intent,kind:"information",destination:"history",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
+ }
  }
  const conversationHistory=Array.isArray(body.conversation_history)?body.conversation_history.filter((item:any)=>item&&(["user","assistant"].includes(item.role))&&typeof item.content==="string").slice(-12).map((item:any)=>({role:item.role,content:item.content.slice(0,2000)})):[];
  const key=userApiKey,model=userModel;
