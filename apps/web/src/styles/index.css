@@ -76,8 +76,8 @@ button {
 }
 
 .gitintent-assistant-input {
-  min-height: 11rem;
-  max-height: 20rem;
+  min-height: 5rem;
+  max-height: 10rem;
   overflow-y: auto;
 }
 
