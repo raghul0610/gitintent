@@ -65,6 +65,14 @@ async function workspaceRequest(action:string,a:any,uid:string,url:URL){
   const result=await gh(api+"/commits?sha="+encodeURIComponent(ref)+"&per_page=30",accessToken);
   return {commits:(result??[]).map((item:any)=>({sha:item.sha,shortSha:String(item.sha??"").slice(0,7),message:item.commit?.message??"",author:item.commit?.author?.name??item.author?.login??"Unknown author",authoredAt:item.commit?.author?.date??null,url:item.html_url??"",parents:(item.parents??[]).map((parent:any)=>parent.sha)}))};
  }
+ if(action==="workspace-commit-details"){
+  const sha=(url.searchParams.get("sha")??"").trim();
+  if(!/^[0-9a-f]{40}$/i.test(sha))throw Error("A valid commit SHA is required.");
+  const detail=await gh(api+"/commits/"+sha,accessToken);
+  if(String(detail.sha??"").toLowerCase()!==sha.toLowerCase())throw Error("GitHub returned a different commit.");
+  const files=(detail.files??[]).slice(0,300).map((file:any)=>({filename:String(file.filename??""),status:String(file.status??"modified"),additions:Number(file.additions??0),deletions:Number(file.deletions??0),changes:Number(file.changes??0),patch:typeof file.patch==="string"?file.patch:null,previousFilename:typeof file.previous_filename==="string"?file.previous_filename:undefined}));
+  return {details:{sha:detail.sha,total:Number(detail.stats?.total??files.reduce((sum:number,file:any)=>sum+file.changes,0)),additions:Number(detail.stats?.additions??files.reduce((sum:number,file:any)=>sum+file.additions,0)),deletions:Number(detail.stats?.deletions??files.reduce((sum:number,file:any)=>sum+file.deletions,0)),files}};
+ }
  if(action==="workspace-file"){
   const path=url.searchParams.get("path")??"";
   if(!ref||ref.length>255||!path||path.length>1024||path.startsWith("/")||path.split("/").some(part=>!part||part==="."||part==="..")||path.includes("\\")||/[\u0000-\u001f]/.test(path))throw Error("Invalid file path or ref.");
