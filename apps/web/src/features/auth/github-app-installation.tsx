@@ -226,7 +226,7 @@ export function GitHubAppInstallation({ onRepositorySelected }: GitHubAppInstall
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-xs text-ink-muted">Select one repository. You can switch repositories later from the workspace header.</p>
             <Button onClick={() => void openSelectedRepository()} disabled={loadingRepositories || selectedRepositoryId === null || connecting} loading={connecting}>
-              Open repository workspace <Icon name="arrowRight" size="sm" />
+              Open repository workspace <Icon name="push" size="sm" />
             </Button>
           </div>
         </div>
