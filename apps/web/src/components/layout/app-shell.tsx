@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { clearAIProviderSettings, getAIProviderSettings, saveAIProviderSettings } from "../../features/repositories/local-agent-client";
 import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
-import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository } from "../../features/repositories";
+import { RepositoryConnectDialog, RepositoryWorkspace, discoverLocalRepository, refreshLocalRepository } from "../../features/repositories";
 import { IntentChatAssistant } from "./intent-chat-assistant";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
