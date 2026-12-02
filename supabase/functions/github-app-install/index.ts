@@ -192,9 +192,14 @@ async function assistantIntent(a:any,uid:string,body:any){
  let evidenceCommit:any=null;
  const asksBranches=/\\b(branch|branches)\\b/.test(normalized)&&/\\b(what|which|list|show|all|every|available)\\b/.test(normalized);
  if(asksBranches){
-  const branchList=await gh(api+"/branches?per_page=100",accessToken);
-  const listed=Array.isArray(branchList)?branchList:[];
-  answer=listed.length?"Branches available in "+ref+" repository context ("+listed.length+"):\\n\\n"+listed.map((item:any,index:number)=>(index+1)+". "+String(item.name??"Unknown branch")+(item.protected?" · protected":"")+" · "+String(item.commit?.sha??"").slice(0,7)).join("\\n"):"No branches were returned by GitHub for this repository.";
+  const listed:any[]=[];
+  for(let page=1;page<=10;page++){
+   const batch=await gh(api+"/branches?per_page=100&page="+page,accessToken);
+   if(!Array.isArray(batch)||!batch.length)break;
+   listed.push(...batch);
+   if(batch.length<100)break;
+  }
+  answer=listed.length?"Branches available in "+repository.full_name+" ("+listed.length+"):\\n\\n"+listed.map((item:any,index:number)=>(index+1)+". "+String(item.name??"Unknown branch")+(item.protected?" · protected":"")+" · "+String(item.commit?.sha??"").slice(0,7)).join("\\n"):"No branches were returned by GitHub for this repository.";
   intent={...intent,kind:"information",destination:"branches",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
  }else if(asksOldest){
   let cursor=head,steps=0;
@@ -269,7 +274,11 @@ async function writeOperationEvent(a:any,uid:string,runId:string,sequence:number
 
 async function generateCloudFileEdit(a:any,uid:string,body:any){
  const repositoryId=Number(body.repository_id),branch=typeof body.branch==="string"?body.branch.trim():"",path=typeof body.path==="string"?body.path.trim():"",request=typeof body.request==="string"?body.request.trim():"";
- const provider=typeof body.provider==="string"?body.provider:"",key=typeof body.provider_api_key==="string"?body.provider_api_key.trim():"",model=typeof body.model==="string"?body.model.trim():"";
+ const provider=typeof body.provider==="string"?body.provider:"";
+ const suppliedKey=typeof body.provider_api_key==="string"?body.provider_api_key.trim():"";
+ const savedCredential=suppliedKey?null:await loadProviderCredential(a,uid,provider);
+ const key=suppliedKey||savedCredential?.apiKey||"";
+ const model=(typeof body.model==="string"?body.model.trim():"")||savedCredential?.model||"";
  const configs:Record<string,{url:string;kind:"openai"|"anthropic"|"google"}>={openai:{url:"https://api.openai.com/v1/chat/completions",kind:"openai"},openrouter:{url:"https://openrouter.ai/api/v1/chat/completions",kind:"openai"},groq:{url:"https://api.groq.com/openai/v1/chat/completions",kind:"openai"},together:{url:"https://api.together.xyz/v1/chat/completions",kind:"openai"},mistral:{url:"https://api.mistral.ai/v1/chat/completions",kind:"openai"},deepseek:{url:"https://api.deepseek.com/chat/completions",kind:"openai"},anthropic:{url:"https://api.anthropic.com/v1/messages",kind:"anthropic"},google:{url:"https://generativelanguage.googleapis.com/v1beta/models",kind:"google"}};
  const config=configs[provider];
  if(!config||key.length<12||key.length>512||!model||model.length>160)throw Error("Select a supported model provider and supply its API key and model ID.");
