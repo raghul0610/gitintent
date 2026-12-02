@@ -168,6 +168,9 @@ export async function interpretIntent(request: string, config: IntentProviderCon
     });
   }
 
+  const inspectionRequest = /\\b(how many|count|number of)\\b.*\\b(branch|branches)\\b|\\b(branch|branches)\\b.*\\b(how many|count|number)\\b|\\b(latest|recent|last)\\b.*\\b(commits?|changes)\\b|\\b(show|list|inspect)\\b.*\\b(commits?|commit history)\\b|\\b(show|list|inspect|what are)\\b.*\\b(changes|modified files|working tree)\\b/.test(normalizedRequest.toLowerCase());
+  if (inspectionRequest) return ruleBasedInterpretation(normalizedRequest);
+
   if (!config.baseUrl || !config.model || (config.provider !== "ollama" && !config.apiKey)) {
     return ruleBasedInterpretation(normalizedRequest);
   }
