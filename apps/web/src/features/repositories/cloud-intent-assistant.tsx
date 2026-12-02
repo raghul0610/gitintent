@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Badge, Button, Icon } from "../../components/ui";
-import { askCloudAssistant, type CloudAssistantIntent } from "./cloud-assistant";
+import { askCloudAssistant, type CloudAssistantContext, type CloudAssistantIntent } from "./cloud-assistant";
 
-type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent };
+type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
 export function CloudIntentAssistant({
   repositoryId, repositoryName, ref, onNavigate, onOpenFile
@@ -36,7 +36,8 @@ export function CloudIntentAssistant({
         text: intent.kind === "clarification"
           ? intent.clarificationQuestion ?? "Could you clarify what you want to do?"
           : intent.explanation,
-        intent
+        intent,
+        context: result.context
       }]);
       if (intent.kind !== "clarification" && intent.destination !== "general") {
         onNavigate(intent.destination);
@@ -52,12 +53,17 @@ export function CloudIntentAssistant({
 
   return <aside aria-label="Intent assistant" className="flex min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 2xl:sticky 2xl:top-4 2xl:h-[calc(100vh-12rem)]">
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
-      <div className="flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-lg bg-accent/10 text-accent"><Icon name="message-square" size="sm"/></span><h2 className="text-sm font-semibold">Intent assistant</h2></div>
+      <div className="flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-lg bg-accent/10 text-accent"><Icon name="assistant" size="sm"/></span><h2 className="text-sm font-semibold">Intent assistant</h2></div>
       <Badge tone="neutral">Repository-aware</Badge>
     </header>
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" aria-live="polite">
       {messages.map(message => <div key={message.id} className={message.role === "user" ? "ml-5 self-end rounded-xl rounded-br-sm bg-accent px-3 py-2.5 text-sm text-white" : "mr-1 self-start rounded-xl rounded-bl-sm border border-line bg-canvas px-3 py-2.5 text-sm text-ink"}>
         <p className="whitespace-pre-wrap leading-5">{message.text}</p>
+        {message.context ? <div className="mt-3 rounded-lg border border-line bg-surface p-2.5 text-[10px] text-ink-muted">
+          <p className="font-semibold uppercase tracking-wide">Repository context used</p>
+          <p className="mt-1 truncate">{message.context.repository} · {message.context.branch}</p>
+          <p className="mt-1">{message.context.fileCount} file paths · {message.context.recentCommits.length} recent commits</p>
+        </div> : null}
         {message.intent ? <>
           {message.intent.relevantPaths.length ? <div className="mt-3 border-t border-line pt-2"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Relevant files</p><div className="flex flex-wrap gap-1.5">{message.intent.relevantPaths.map(path => <button key={path} onClick={() => onOpenFile(path)} className="max-w-full truncate rounded-md border border-line px-2 py-1 font-mono text-[10px] text-accent hover:bg-accent/5">{path}</button>)}</div></div> : null}
           {message.intent.proposal ? <div className="mt-3 rounded-lg border border-line bg-surface p-3"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Proposed plan</span><Badge tone="warning">Not executable</Badge></div><p className="mt-2 text-xs">{message.intent.proposal.summary}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-4 text-ink-secondary">{message.intent.proposal.steps.map((step,index)=><li key={index}>{step}</li>)}</ol><p className="mt-2 text-[10px] text-ink-muted">This phase does not execute changes. No files or Git references were modified.</p></div> : null}
