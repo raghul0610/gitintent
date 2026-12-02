@@ -4,6 +4,7 @@ import { clearAIProviderSettings, getAIProviderSettings, saveAIProviderSettings 
 import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { RepositoryConnectDialog, RepositoryWorkspace, discoverLocalRepository, refreshLocalRepository } from "../../features/repositories";
 import { IntentChatAssistant } from "./intent-chat-assistant";
+import { OperationActivityBar } from "./operation-activity-bar";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
 type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "github";
