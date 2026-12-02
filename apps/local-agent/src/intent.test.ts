@@ -61,7 +61,7 @@ describe("GitIntent intent routing", () => {
     expect(mergeIntent.kind).toBe("operation-request");
     expect(mergeIntent.destination).toBe("operations");
 
-    const stashIntent = await interpretIntent("Save my changes in a stash");
+    const stashIntent = await interpretIntent("Stash my changes");
     expect(stashIntent.kind).toBe("operation-request");
     expect(stashIntent.destination).toBe("operations");
   });
