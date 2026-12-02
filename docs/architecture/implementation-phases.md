@@ -109,3 +109,14 @@
 - State-changing requests are identified but not executed. Phase 7 planning and approval plus Phase 5 typed handlers remain mandatory.
 - The intent endpoint is protected by the local agent's existing loopback, Origin allowlist, pairing-token, and request-size controls.
 - Tests cover local and GitHub routing, clarification, malformed/empty input, provider fallback, and the authenticated HTTP endpoint.
+
+
+## Phase 8 — cloud identity, repository ownership and live activity foundation
+
+- Supabase GitHub OAuth establishes the application identity; GitHub repository authorization is a separate GitHub App installation and must not be conflated with sign-in.
+- Connected repository metadata is persisted per authenticated user in `public.connected_repositories`; every row is protected by owner-scoped RLS.
+- Cloud operation runs and append-only event records are persisted in `public.cloud_operation_runs` and `public.cloud_operation_events`. Browser clients can read only their own activity; only the trusted cloud worker may write execution events.
+- The workspace activity bar subscribes to authenticated user's operation events through Supabase Realtime. It renders server-originated status/step/message values; it does not synthesize progress or use timers.
+- Supabase publishable credentials may be present in the browser. Service-role/secret keys and GitHub App private keys must remain server-side.
+- The current local Git workspace remains available as a development adapter. It is not represented as the hosted cloud executor.
+- GitHub App installation, server-side installation-token issuance, isolated repository runtime, typed cloud plan/approval/execute handlers, worker deployment, and end-to-end event production are follow-on Phase 8 work. No cloud mutation is considered supported until those components exist and verification is implemented.
