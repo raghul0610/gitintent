@@ -168,7 +168,7 @@ export function CloudIntentAssistant({
     }
   }
 
-  return <aside aria-label="Intent assistant" className="gitintent-assistant relative flex h-[min(86dvh,64rem)] min-h-[44rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 xl:col-start-3 xl:row-start-1 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
+  return <aside aria-label="Intent assistant" className="gitintent-assistant relative flex h-[min(86dvh,64rem)] min-h-[44rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 xl:col-start-4 xl:row-start-1 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
     <header className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
       <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Intent assistant</h2></div>
       <div className="flex items-center gap-2"><Badge tone="neutral">Repository-aware</Badge><button type="button" aria-label="Assistant settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)} className="rounded-lg border border-line p-2 text-ink-secondary hover:bg-surface-hover"><Icon name="settings" size="sm"/></button></div>
