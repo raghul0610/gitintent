@@ -163,3 +163,41 @@ The Supabase publishable key is a browser-safe identifier. Never add a Supabase 
 The connected repository table stores GitHub repository metadata under per-user RLS. Cloud operation runs/events are read-only to browser users and are intended to be written by the trusted worker. The main workspace activity bar subscribes to real Realtime events, so labels such as “Stashing changes”, “Creating tag”, and “Verifying result” must come from backend event records rather than simulated client progress.
 
 The hosted Git executor is not yet enabled by this foundation. A GitHub App installation flow and isolated repository worker are required before remote or working-tree mutations can run in the cloud. Stash specifically requires a Git working tree; it cannot be implemented as a GitHub REST API call.
+
+## GitHub App repository access (Phase 9)
+
+GitHub OAuth sign-in and GitHub App repository authorization are separate. The GitHub App installation flow uses a backend-generated, single-use state token, verifies the returned installation against the GitHub App ID, and stores the installation against the authenticated Supabase user. Repository lists are fetched server-side using short-lived installation access tokens; the browser never receives the App private key or installation token.
+
+### GitHub App configuration
+
+For local development, configure the GitHub App at **Settings → Developer settings → GitHub Apps → GitIntent Cloud**:
+
+- **Setup URL:** `http://localhost:5173/`
+- **Callback URL:** not used for the installation flow; the Setup URL receives GitHub's `installation_id`, `setup_action`, and `state` query parameters.
+- **Webhook:** not required for installation and repository discovery. Add a webhook later when GitHub events need to update the cloud workspace.
+- Grant only the repository permissions the product actually uses. Metadata read is required; Contents read/write, Pull requests read/write, and Issues read/write are needed for the corresponding repository operations. Actions and Checks can be read-only for CI visibility.
+
+For production, replace the Setup URL and the `GITINTENT_WEB_ORIGIN` secret with the deployed HTTPS origin, and add that exact origin to Supabase Auth's redirect URL allow-list.
+
+### Supabase Edge Function secrets
+
+The `github-app-install` Edge Function requires these server-side secrets:
+
+- `GITHUB_APP_ID`: numeric GitHub App ID (not the Client ID).
+- `GITHUB_APP_SLUG`: `gitintent-cloud`.
+- `GITHUB_APP_PRIVATE_KEY`: full PEM contents of the downloaded private key.
+- `GITHUB_INSTALL_STATE_SECRET`: random secret with at least 32 characters.
+- `GITINTENT_WEB_ORIGIN`: `http://localhost:5173` for local development.
+
+The Supabase Edge Function runtime also needs its project-provided `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment variables. Do not add the GitHub private key, service-role key, or any other secret to a browser-exposed `VITE_*` variable or to Git.
+
+### Local verification
+
+1. Start the web app with `pnpm dev` and sign in through GitHub.
+2. Open **Repositories** in the workspace and choose **Install GitIntent Cloud**.
+3. On GitHub, select the account and repositories to grant, then complete installation.
+4. GitHub redirects to the configured Setup URL. GitIntent validates the single-use state and verifies the installation using its App JWT.
+5. Select repositories in GitIntent and connect them. The backend re-fetches the installation's accessible repositories before saving the selection.
+6. Refresh the page and confirm the installation and connected repositories remain visible.
+
+The current phase provides secure installation association, installation-token-backed repository discovery, and repository selection persistence. It does not yet provide a hosted Git working-tree executor. Operations such as stash, rebase, local merge, and commit still require the separate isolated repository worker; they are not implemented by the GitHub REST API.
