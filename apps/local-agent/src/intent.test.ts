@@ -18,6 +18,37 @@ describe("GitIntent intent routing", () => {
     expect(intent.domain).toBe("local-git");
   });
 
+  it("classifies branch-count questions as repository information requests", async () => {
+    const intent = await interpretIntent("How many branches do I have now?");
+    expect(intent).toMatchObject({
+      kind: "information",
+      domain: "local-git",
+      destination: "branches",
+      capability: "list-branches",
+      provider: "rules"
+    });
+  });
+
+  it("classifies repository-state inspection without asking a generic clarification", async () => {
+    const intent = await interpretIntent("Inspect repository state");
+    expect(intent).toMatchObject({
+      kind: "information",
+      domain: "local-git",
+      destination: "overview",
+      capability: "repository-overview"
+    });
+  });
+
+  it("routes recent commit inspection to commit history", async () => {
+    const intent = await interpretIntent("Show me the latest commits");
+    expect(intent).toMatchObject({
+      kind: "information",
+      domain: "local-git",
+      destination: "history",
+      capability: "recent-commits"
+    });
+  });
+
   it("identifies state-changing requests without executing them", async () => {
     const intent = await interpretIntent("Create a feature branch called feature/search");
     expect(intent.kind).toBe("operation-request");
