@@ -97,8 +97,102 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
 
   const riskTone = plan?.risk === "high" ? "danger" : plan?.risk === "medium" ? "warning" : "success";
 
+  const operationGroups = [
+    {
+      title: "Working tree and commits",
+      items: [
+        ["Stage changes", "Add selected or all file changes to the index.", "Available"],
+        ["Unstage changes", "Remove changes from the index without discarding file edits.", "Available"],
+        ["Commit", "Create a commit from staged changes.", "Available"],
+        ["Amend commit", "Replace the latest commit with updated content or message.", "Planned"],
+        ["Cherry-pick", "Apply a commit from another branch onto the current branch.", "Planned"],
+        ["Revert commit", "Create a new commit that reverses an earlier commit.", "Planned"],
+        ["Reset", "Move HEAD and optionally update the index or working tree.", "Planned"],
+        ["Restore files", "Discard or restore selected file changes.", "Planned"]
+      ]
+    },
+    {
+      title: "Branches and integration",
+      items: [
+        ["Create branch", "Create a local branch from HEAD or a selected base.", "Available"],
+        ["Switch branch", "Check out an existing local branch.", "Available"],
+        ["Delete branch", "Safely delete a merged local branch.", "Available"],
+        ["Merge", "Integrate another branch into the current branch.", "Planned"],
+        ["Rebase", "Replay commits onto another base branch.", "Planned"],
+        ["Resolve conflicts", "Inspect and resolve merge or rebase conflicts.", "Planned"],
+        ["Create worktree", "Create another working directory linked to this repository.", "Planned"]
+      ]
+    },
+    {
+      title: "Stashes and tags",
+      items: [
+        ["Save stash", "Save tracked and untracked working-tree changes.", "Available"],
+        ["Apply stash", "Apply a stash while retaining the stash entry.", "Available"],
+        ["Pop stash", "Apply a stash and remove it when successful.", "Available"],
+        ["Drop stash", "Permanently remove a selected stash entry.", "Available"],
+        ["Create tag", "Create a lightweight or annotated Git tag.", "Planned"],
+        ["Delete tag", "Delete a local tag reference.", "Planned"],
+        ["Push tag", "Publish a tag to a configured remote.", "Planned"]
+      ]
+    },
+    {
+      title: "Remote and synchronization",
+      items: [
+        ["Add / edit / remove remote", "Manage remote repository references.", "Planned"],
+        ["Fetch", "Download remote refs and objects without integrating changes.", "Planned"],
+        ["Pull", "Fetch and integrate remote changes into the current branch.", "Planned"],
+        ["Push", "Publish local commits and refs to a remote.", "Planned"],
+        ["Set upstream", "Configure the upstream branch for tracking.", "Planned"]
+      ]
+    },
+    {
+      title: "GitHub and collaboration",
+      items: [
+        ["Fork repository", "Create your own GitHub copy of another repository.", "Phase 8"],
+        ["Create pull request", "Propose merging a branch into a target branch.", "Phase 8"],
+        ["Review pull request", "Comment, approve, or request changes.", "Phase 8"],
+        ["Merge pull request", "Merge an approved pull request on GitHub.", "Phase 8"],
+        ["Create / manage issues", "Create, assign, label, close, or reopen issues.", "Phase 8"],
+        ["Publish release", "Create a GitHub release and attach release notes.", "Phase 8"],
+        ["Run / rerun Actions", "Inspect workflow runs and rerun failed jobs.", "Phase 8"]
+      ]
+    }
+  ] as const;
+
   return (
     <div className="grid min-w-0 gap-4">
+      <Surface className="p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold">Git operation catalogue</h2>
+            <p className="mt-1 text-xs leading-5 text-ink-muted">The complete operation map. Available actions can be prepared and approved below; planned actions are visible but are not executable yet.</p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-[10px]">
+            <Badge tone="success">Available</Badge>
+            <Badge tone="warning">Planned</Badge>
+            <Badge tone="info">Phase 8</Badge>
+          </div>
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {operationGroups.map((group) => (
+            <section key={group.title} className="rounded-xl border border-line p-3">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-secondary">{group.title}</h3>
+              <ul className="divide-y divide-line/70">
+                {group.items.map(([name, description, status]) => (
+                  <li key={name} className="flex items-start gap-3 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-medium text-ink">{name}</span>
+                      <span className="mt-0.5 block text-[11px] leading-4 text-ink-muted">{description}</span>
+                    </span>
+                    <Badge tone={status === "Available" ? "success" : status === "Planned" ? "warning" : "info"}>{status}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </Surface>
+
       <Surface className="p-4 sm:p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
