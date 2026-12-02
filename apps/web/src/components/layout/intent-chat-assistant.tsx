@@ -1,8 +1,7 @@
 import { useState } from "react";
 import type { GitBranch, GitCommit, GitOperation, GitOperationPlan, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
-import { createRepositoryOperationPlan, executeRepositoryOperation, interpretRepositoryIntent, rejectRepositoryOperationPlan } from "../../features/repositories/local-agent-client";
+import { createRepositoryOperationPlan, executeRepositoryOperation, fetchRepositoryBranches, fetchRepositoryCommits, interpretRepositoryIntent, rejectRepositoryOperationPlan } from "../../features/repositories/local-agent-client";
 import { Badge, Button } from "../ui";
-import { fetchRepositoryBranches, fetchRepositoryCommits } from "../../features/repositories/local-agent-client";
 
 interface IntentChatAssistantProps {
   repository: RepositoryStatus | null;
