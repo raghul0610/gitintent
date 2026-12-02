@@ -25,4 +25,63 @@ if(req.method==="POST"&&action==="complete"){const b=await req.json().catch(()=>
 if(req.method==="GET"&&action==="installations"){const {data,error}=await a.from("github_app_installations").select("installation_id,account_login,account_type,repository_selection,suspended_at,created_at").eq("user_id",u.id).order("created_at",{ascending:false});if(error)throw Error("Could not load installations.");return json({installations:data??[]},200,o)}
 if(req.method==="GET"&&action==="repositories"){const id=Number(url.searchParams.get("installation_id")),installation=await owned(a,u.id,id),list=await repos(id);return json({installation,repositories:list.map(r=>({id:r.id,name:r.name,full_name:r.full_name,private:r.private,visibility:r.visibility??(r.private?"private":"public"),default_branch:r.default_branch,html_url:r.html_url,owner:{login:r.owner.login},installation_id:id}))},200,o)}
 if(req.method==="POST"&&action==="connect"){const b=await req.json().catch(()=>({})),id=Number(b.installation_id),ids=Array.isArray(b.repository_ids)?b.repository_ids.map(Number):[];if(!Number.isSafeInteger(id)||id<=0||!ids.length||ids.length>100||ids.some((n:number)=>!Number.isSafeInteger(n)||n<=0)||new Set(ids).size!==ids.length)return json({error:"Choose 1–100 unique repositories."},400,o);await owned(a,u.id,id);const list=await repos(id),map=new Map(list.map(r=>[Number(r.id),r])),selected=ids.map((n:number)=>map.get(n));if(selected.some(r=>!r))return json({error:"A selected repository is not accessible to this installation."},403,o);const rows=selected.map((r:any)=>({user_id:u.id,github_repository_id:r.id,github_installation_id:id,full_name:r.full_name,owner_login:r.owner.login,repository_name:r.name,default_branch:r.default_branch??null,visibility:r.visibility??(r.private?"private":"public"),html_url:r.html_url,updated_at:new Date().toISOString()}));const {error}=await a.from("connected_repositories").upsert(rows,{onConflict:"user_id,github_repository_id"});if(error)throw Error("Could not save selected repositories.");return json({connected:rows.length},200,o)}
+
+async function connectedRepository(a:any,uid:string,repositoryId:number){
+ if(!Number.isSafeInteger(repositoryId)||repositoryId<=0)throw Error("Invalid repository ID.");
+ const {data,error}=await a.from("connected_repositories").select("github_repository_id,github_installation_id,full_name,user_id").eq("user_id",uid).eq("github_repository_id",repositoryId).maybeSingle();
+ if(error||!data||!data.github_installation_id)throw Error("Repository is not connected to this GitIntent account.");
+ await owned(a,uid,Number(data.github_installation_id));
+ if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(data.full_name))throw Error("Invalid connected repository identity.");
+ return data;
+}
+async function workspaceToken(installationId:number,repositoryId:number){
+ return (await gh("/app/installations/"+installationId+"/access_tokens",await jwt(),{method:"POST",body:JSON.stringify({repository_ids:[repositoryId]})})).token as string;
+}
+function repoApiPath(fullName:string){return "/repos/"+fullName.split("/").map(encodeURIComponent).join("/");}
+function decodeTextBase64(value:string){
+ const binary=atob(value.replace(/\s/g,"")),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+ if(bytes.includes(0))throw Error("Binary files cannot be previewed in the text editor.");
+ return new TextDecoder("utf-8",{fatal:false}).decode(bytes);
+}
+async function workspaceRequest(action:string,a:any,uid:string,url:URL){
+ const repositoryId=Number(url.searchParams.get("repository_id")),repository=await connectedRepository(a,uid,repositoryId);
+ const accessToken=await workspaceToken(Number(repository.github_installation_id),repositoryId),api=repoApiPath(repository.full_name);
+ const ref=(url.searchParams.get("ref")??"").trim();
+ if(action==="workspace-tree"){
+  if(!ref||ref.length>255)throw Error("A valid branch or ref is required.");
+  const result=await gh(api+"/git/trees/"+encodeURIComponent(ref)+"?recursive=1",accessToken);
+  const all=(result.tree??[]).filter((item:any)=>item.type==="blob"||item.type==="tree");
+  return {entries:all.slice(0,3000).map((item:any)=>({path:item.path,type:item.type,size:item.size,sha:item.sha})),truncated:Boolean(result.truncated)||all.length>3000};
+ }
+ if(action==="workspace-branches"){
+  const result=await gh(api+"/branches?per_page=100",accessToken);
+  return {branches:(result??[]).map((item:any)=>({name:item.name,protected:Boolean(item.protected),commit:{sha:item.commit?.sha??"",message:item.commit?.commit?.message??"",authoredAt:item.commit?.commit?.author?.date??null}}))};
+ }
+ if(action==="workspace-commits"){
+  if(!ref||ref.length>255)throw Error("A valid branch or ref is required.");
+  const result=await gh(api+"/commits?sha="+encodeURIComponent(ref)+"&per_page=30",accessToken);
+  return {commits:(result??[]).map((item:any)=>({sha:item.sha,shortSha:String(item.sha??"").slice(0,7),message:item.commit?.message??"",author:item.commit?.author?.name??item.author?.login??"Unknown author",authoredAt:item.commit?.author?.date??null,url:item.html_url??"",parents:(item.parents??[]).map((parent:any)=>parent.sha)}))};
+ }
+ if(action==="workspace-file"){
+  const path=url.searchParams.get("path")??"";
+  if(!ref||ref.length>255||!path||path.length>1024||path.startsWith("/")||path.split("/").some(part=>!part||part==="."||part==="..")||path.includes("\\")||/[\u0000-\u001f]/.test(path))throw Error("Invalid file path or ref.");
+  const result=await gh(api+"/contents/"+path.split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(ref),accessToken);
+  if(result.type!=="file"||result.encoding!=="base64"||typeof result.content!=="string")throw Error("This file is too large or cannot be previewed as text.");
+  if(Number(result.size??0)>1024*1024)throw Error("Files larger than 1 MB cannot be previewed.");
+  return {file:{path:result.path,sha:result.sha,size:Number(result.size??0),content:decodeTextBase64(result.content),encoding:"utf-8"}};
+ }
+ if(action==="workspace-compare"){
+  const base=(url.searchParams.get("base")??"").trim(),head=(url.searchParams.get("head")??"").trim();
+  if(!base||!head||base.length>255||head.length>255||base===head)throw Error("Choose two different valid branches to compare.");
+  const result=await gh(api+"/compare/"+encodeURIComponent(base)+"..."+encodeURIComponent(head),accessToken);
+  return {base,head,status:result.status??"unknown",aheadBy:Number(result.ahead_by??0),behindBy:Number(result.behind_by??0),files:(result.files??[]).slice(0,300).map((file:any)=>({filename:file.filename,status:file.status??"modified",additions:Number(file.additions??0),deletions:Number(file.deletions??0),changes:Number(file.changes??0),patch:typeof file.patch==="string"?file.patch:null,previousFilename:file.previous_filename}))};
+ }
+ if(action==="workspace-pulls"){
+  const result=await gh(api+"/pulls?state=open&per_page=30&sort=updated&direction=desc",accessToken);
+  return {pullRequests:(result??[]).map((pr:any)=>({number:pr.number,title:pr.title,state:pr.state,draft:Boolean(pr.draft),author:pr.user?.login??"Unknown",updatedAt:pr.updated_at,url:pr.html_url,head:pr.head?.ref??"",base:pr.base?.ref??""}))};
+ }
+ throw Error("Unsupported workspace action.");
+}
+
+if(req.method==="GET"&&action.startsWith("workspace-"))return json(await workspaceRequest(action,a,u.id,url),200,o);
 return json({error:"Unsupported action."},404,o)}catch(e){return json({error:e instanceof Error?e.message:"Unexpected server error."},400,origin||origins[0]||"*")}});

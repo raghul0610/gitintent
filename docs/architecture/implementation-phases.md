@@ -120,3 +120,16 @@
 - Supabase publishable credentials may be present in the browser. Service-role/secret keys and GitHub App private keys must remain server-side.
 - The current local Git workspace remains available as a development adapter. It is not represented as the hosted cloud executor.
 - GitHub App installation, server-side installation-token issuance, isolated repository runtime, typed cloud plan/approval/execute handlers, worker deployment, and end-to-end event production are follow-on Phase 8 work. No cloud mutation is considered supported until those components exist and verification is implemented.
+
+
+## Phase 11 — cloud Git workspace
+
+- The selected repository workspace loads data through authenticated Supabase Edge Function endpoints using a GitHub App installation access token scoped to the selected repository.
+- Repository trees are bounded and expose truncation; file previews validate paths and reject binary or oversized files.
+- Branches, recent commits, branch comparisons and open pull requests are read-only.
+- Users can browse a branch without switching or modifying the remote branch.
+- The default branch is the source-of-truth branch; comparisons are labelled as remote branch comparisons, not a local working tree.
+- No repository contents, branches, refs, commits or pull requests are mutated in this phase.
+- The browser never receives GitHub App private keys, installation access tokens, or service-role credentials.
+- Every cloud workspace request is authenticated, verifies that the repository is connected to the current user, and mints a repository-scoped installation token.
+- Empty repositories, binary files, oversized files, truncated trees and API failures have explicit UI states.
