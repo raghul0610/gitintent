@@ -222,6 +222,7 @@ async function createCloudOperationPlan(a:any,uid:string,body:any){
  if(error||!data)throw Error("Could not persist the operation plan.");
  const run=await a.from("cloud_operation_runs").insert({user_id:uid,repository_id:repository.id,operation_type:"commit-files",summary,status:"awaiting_approval"}).select("id").single();
  if(run.error||!run.data)throw Error("Could not create operation activity record.");
+ await a.from("cloud_operation_plans").update({run_id:run.data.id}).eq("id",data.id).eq("user_id",uid);
  await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval","Plan ready","Review the proposed file changes and approve the commit.");
  return {plan:{id:data.id,summary:data.summary,branch:data.target_branch,baseCommitSha:data.base_commit_sha,status:data.status,expiresAt:data.expires_at,files:(data.files??[]).map((file:any)=>({path:file.path,expectedSha:file.expected_sha,content:file.content}))},runId:run.data.id};
 }
@@ -232,7 +233,7 @@ async function approveCloudOperation(a:any,uid:string,body:any){
  if(error||!plan)throw Error("Operation plan not found.");
  if(plan.status!=="awaiting_approval")throw Error("This operation plan is no longer awaiting approval.");
  if(Date.parse(plan.expires_at)<=Date.now()){await a.from("cloud_operation_plans").update({status:"expired"}).eq("id",planId);throw Error("This plan expired. Prepare a new plan.");}
- const {data:run}=await a.from("cloud_operation_runs").select("id").eq("user_id",uid).eq("repository_id",plan.repository_id).eq("operation_type","commit-files").eq("summary",plan.summary).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ const run=plan.run_id?{id:plan.run_id}:null;
  const {data:claimed,error:claimError}=await a.from("cloud_operation_plans").update({status:"executing",approved_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId).eq("user_id",uid).eq("status","awaiting_approval").gt("expires_at",new Date().toISOString()).select("*").maybeSingle();
  if(claimError||!claimed)throw Error("This plan was already approved, rejected, or expired.");
  const repository=await connectedRepository(a,uid,Number(plan.repository_id)),accessToken=await workspaceToken(Number(repository.github_installation_id),Number(repository.github_repository_id)),api=repoApiPath(repository.full_name);
