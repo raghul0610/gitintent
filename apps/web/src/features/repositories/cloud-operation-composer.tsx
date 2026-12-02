@@ -10,7 +10,11 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
   const [path, setPath] = useState("");
   const [summary, setSummary] = useState("");
   const [commitMessage, setCommitMessage] = useState("");
-  const [content, setContent] = useState("");\n  const [editRequest, setEditRequest] = useState("");\n  const [provider, setProvider] = useState("openai");\n  const [apiKey, setApiKey] = useState("");\n  const [model, setModel] = useState("gpt-4o-mini");
+  const [content, setContent] = useState("");
+  const [editRequest, setEditRequest] = useState("");
+  const [provider, setProvider] = useState("openai");
+  const [apiKey, setApiKey] = useState("");
+  const [model, setModel] = useState("gpt-4o-mini");
   const [original, setOriginal] = useState("");
   const [expectedSha, setExpectedSha] = useState<string | null>(null);
   const [plan, setPlan] = useState<CloudOperationPlan | null>(null);
@@ -30,7 +34,17 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
       setError(reason instanceof Error ? reason.message : "Could not load the file.");
     } finally { setBusy(false); }
   }
-  async function generate() {\n    if (!path.trim() || !editRequest.trim() || !apiKey.trim() || !model.trim()) return;\n    setBusy(true); setError(null); setNotice(null); setPlan(null);\n    try {\n      const result = await generateCloudFileEdit({ repositoryId: repository.github_repository_id, branch, path: path.trim(), request: editRequest.trim(), provider, apiKey, model });\n      setOriginal(result.proposal.original); setContent(result.proposal.content); setExpectedSha(result.proposal.expectedSha); setSummary(result.proposal.summary);\n      if (!commitMessage.trim()) setCommitMessage("feat: " + result.proposal.summary.slice(0, 160));\n    } catch (reason) { setError(reason instanceof Error ? reason.message : "The model could not generate a file edit."); }\n    finally { setBusy(false); }\n  }\n  async function prepare() {
+  async function generate() {
+    if (!path.trim() || !editRequest.trim() || !apiKey.trim() || !model.trim()) return;
+    setBusy(true); setError(null); setNotice(null); setPlan(null);
+    try {
+      const result = await generateCloudFileEdit({ repositoryId: repository.github_repository_id, branch, path: path.trim(), request: editRequest.trim(), provider, apiKey, model });
+      setOriginal(result.proposal.original); setContent(result.proposal.content); setExpectedSha(result.proposal.expectedSha); setSummary(result.proposal.summary);
+      if (!commitMessage.trim()) setCommitMessage("feat: " + result.proposal.summary.slice(0, 160));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "The model could not generate a file edit."); }
+    finally { setBusy(false); }
+  }
+  async function prepare() {
     if (!path.trim() || !summary.trim() || !commitMessage.trim() || content === original || expectedSha === null) return;
     setBusy(true); setError(null); setNotice(null);
     try {
@@ -44,7 +58,14 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
       setError(reason instanceof Error ? reason.message : "Could not prepare the cloud operation.");
     } finally { setBusy(false); }
   }
-  async function reject() {\n    if (!plan) return;\n    setBusy(true); setError(null);\n    try { await rejectCloudOperation(plan.id); setPlan(null); setNotice("Plan rejected. No repository changes were made."); }\n    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not reject the plan."); }\n    finally { setBusy(false); }\n  }\n  async function approve() {
+  async function reject() {
+    if (!plan) return;
+    setBusy(true); setError(null);
+    try { await rejectCloudOperation(plan.id); setPlan(null); setNotice("Plan rejected. No repository changes were made."); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not reject the plan."); }
+    finally { setBusy(false); }
+  }
+  async function approve() {
     if (!plan) return;
     setBusy(true); setError(null); setNotice(null);
     try {
