@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../../features/auth";
 import { clearAIProviderSettings, getAIProviderSettings, saveAIProviderSettings } from "../../features/repositories/local-agent-client";
 import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { RepositoryConnectDialog, RepositoryWorkspace, discoverLocalRepository, refreshLocalRepository } from "../../features/repositories";
@@ -70,6 +71,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [aiSettingsLoading, setAISettingsLoading] = useState(false);
   const [aiSettingsMessage, setAISettingsMessage] = useState<string | null>(null);
   const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
+  const { user, signOut } = useAuth();
 
   useEffect(() => {
     const previous = readPersistedWorkspace();
@@ -199,7 +201,9 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
             <span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${repository ? "bg-success" : "bg-warning"}`} />
             {repository ? repository.name : "No repository"}
           </Badge>
+          <span className="hidden max-w-40 truncate text-xs text-ink-muted lg:inline" title={user?.email ?? undefined}>{user?.email}</span>
           <IconButton icon="settings" label="AI settings" size="sm" onClick={() => void openAISettings()} />
+          <Button variant="ghost" size="sm" onClick={() => void signOut().catch(() => undefined)}>Sign out</Button>
           <Button size="sm" onClick={() => setConnectOpen(true)} title="Connect or switch the local repository">
             <Icon name="plus" size="sm" />
             <span className="hidden sm:inline">{repository ? "Change repository" : "Connect repository"}</span>
@@ -310,9 +314,9 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                 <span className="mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
                   <Icon name="folder" size="lg" />
                 </span>
-                <h2 className="font-display text-xl font-semibold">Connect a local repository to get started</h2>
+                <h2 className="font-display text-xl font-semibold">Connect a repository to get started</h2>
                 <p className="mt-3 max-w-md text-sm leading-6 text-ink-secondary">
-                  GitIntent uses a local companion agent to discover a folder you select and read its Git status. Your repository files stay on this computer.
+                  Your GitHub identity is connected. Repository access is being moved to a separately permissioned GitHub App; local repository mode remains available during this transition.
                 </p>
                 <Button className="mt-6" onClick={() => setConnectOpen(true)}>
                   <Icon name="plus" size="sm" />
