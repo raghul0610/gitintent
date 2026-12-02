@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "../../features/auth";
+import { useAuth, GitHubAppInstallation } from "../../features/auth";
 import { clearAIProviderSettings, getAIProviderSettings, saveAIProviderSettings } from "../../features/repositories/local-agent-client";
 import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { RepositoryConnectDialog, RepositoryWorkspace, discoverLocalRepository, refreshLocalRepository } from "../../features/repositories";
@@ -7,12 +7,12 @@ import { IntentChatAssistant } from "./intent-chat-assistant";
 import { OperationActivityBar } from "./operation-activity-bar";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
-type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "github";
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "github" | "repositories";
 
 const WORKSPACE_STORAGE_KEY = "gitintent.workspace.v1";
 const AGENT_TOKEN_SESSION_KEY = "gitintent.agent-token.v1";
 type PersistedWorkspace = { repositoryPath: string | null; activeSection: WorkspaceSection; sidebarCollapsed: boolean; assistantOpen: boolean; focusedCommitHash: string | null };
-const workspaceSections: WorkspaceSection[] = ["overview", "changes", "branches", "history", "stashes", "remotes", "tags", "operations", "github"];
+const workspaceSections: WorkspaceSection[] = ["overview", "changes", "branches", "history", "stashes", "remotes", "tags", "operations", "github", "repositories"];
 function readPersistedWorkspace(): PersistedWorkspace {
   const fallback: PersistedWorkspace = { repositoryPath: null, activeSection: "overview", sidebarCollapsed: false, assistantOpen: true, focusedCommitHash: null };
   try {
@@ -32,7 +32,7 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
   { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
   { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },
-  { id: "github", label: "GitHub", icon: "pull", description: "Explore pull requests, issues, releases and Actions." }
+  { id: "github", label: "GitHub", icon: "pull", description: "Explore pull requests, issues, releases and Actions." },\n  { id: "repositories", label: "Repositories", icon: "folder", description: "Install GitIntent Cloud and select repositories." }
 ];
 
 function Brand() {
@@ -204,7 +204,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
           </Badge>
           <span className="hidden max-w-40 truncate text-xs text-ink-muted lg:inline" title={user?.email ?? undefined}>{user?.email}</span>
           <IconButton icon="settings" label="AI settings" size="sm" onClick={() => void openAISettings()} />
-          <Button variant="ghost" size="sm" onClick={() => void signOut().catch(() => undefined)}>Sign out</Button>
+          <Button variant="ghost" size="sm" onClick={() => void signOut().catch(() => undefined)}>Sign out</Button>\n          <Button size="sm" variant="secondary" onClick={() => setActiveSection("repositories")}>Repositories</Button>
           <Button size="sm" onClick={() => setConnectOpen(true)} title="Connect or switch the local repository">
             <Icon name="plus" size="sm" />
             <span className="hidden sm:inline">{repository ? "Change repository" : "Connect repository"}</span>
@@ -296,7 +296,10 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
               {repository ? <Badge tone={repository.isClean ? "success" : "warning"}>{repository.isClean ? "Working tree clean" : `${repository.counts.total} change(s)`}</Badge> : <Badge tone="warning">Waiting for repository</Badge>}
             </div>
 
-            {restoringWorkspace ? (
+            {activeSection === "repositories" ? (
+              <GitHubAppInstallation />
+            ) : {restoringWorkspace ? (
+
               <Surface className="flex flex-1 items-center justify-center p-8 text-sm text-ink-secondary">
                 Restoring your previous repository connection…
               </Surface>
