@@ -141,3 +141,25 @@ The intent assistant now presents a chat-style conversation in the client. For a
 The initial conversational operation adapter supports staging/unstaging all changes, commits with an explicit quoted message, named local branch create/switch/delete, and stash save/apply/pop/drop. If parameters are missing or the requested operation has no implemented typed handler, the assistant asks for clarification or directs the user to the Operations workspace instead of guessing. LLM output is never treated as executable Git arguments.
 
 Rejecting a plan now invalidates its server-side plan ID. Approval still revalidates the repository fingerprint and operation-specific references before executing, then verifies the resulting state. This phase does not add remote synchronization or GitHub API execution; those remain separate roadmap work.
+
+
+## Cloud foundation (Phase 8)
+
+GitHub is used for sign-in through Supabase Auth. Repository access is intentionally a separate GitHub App permission grant; signing in does not automatically grant GitIntent access to private repositories or write permissions.
+
+### Configure Supabase GitHub sign-in
+
+1. In GitHub, create an OAuth App for GitIntent.
+2. Set its Authorization callback URL to `https://uxrebaszudejyrpkcjfw.supabase.co/auth/v1/callback`.
+3. In Supabase Dashboard → Authentication → Providers → GitHub, enable GitHub and enter the OAuth App client ID and client secret.
+4. In Supabase Dashboard → Authentication → URL Configuration, allow `http://localhost:5173` for local development and add the exact production origin when deployed.
+5. Copy the project's Project URL and publishable key into `apps/web/.env.local` using `apps/web/.env.example` as the template.
+6. Run `pnpm install` to install the pinned Supabase JS client, then `pnpm dev`.
+
+The Supabase publishable key is a browser-safe identifier. Never add a Supabase secret/service-role key or a GitHub App private key to a `VITE_*` variable.
+
+### Cloud data model and activity
+
+The connected repository table stores GitHub repository metadata under per-user RLS. Cloud operation runs/events are read-only to browser users and are intended to be written by the trusted worker. The main workspace activity bar subscribes to real Realtime events, so labels such as “Stashing changes”, “Creating tag”, and “Verifying result” must come from backend event records rather than simulated client progress.
+
+The hosted Git executor is not yet enabled by this foundation. A GitHub App installation flow and isolated repository worker are required before remote or working-tree mutations can run in the cloud. Stash specifically requires a Git working tree; it cannot be implemented as a GitHub REST API call.
