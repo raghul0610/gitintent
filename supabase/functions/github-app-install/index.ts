@@ -215,22 +215,22 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksPullRequests=/\\b(pull requests?|prs?)\\b/.test(normalized);
  const asksCodeChange=!asksPullRequests&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
  if(asksCodeChange){
-  const requestedFilePath=request.match(/(?:^|[\\s\x60])((?:[\\w.-]+\\/)*[\\w.-]+\\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\\s\x60])/i)?.[1]??"";
+  const requestedFilePath=request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1]??"";
   if(!requestedFilePath){
    const candidates=paths.filter((path:string)=>normalized.split(/[^a-z0-9_-]+/).some((word:string)=>word.length>3&&path.toLowerCase().includes(word))).slice(0,8);
-   answer="I can prepare a code change, but I need the exact repository file path so I don't modify the wrong file.\\n\\n"+(candidates.length?"Possible matches:\\n"+candidates.join("\\n")+"\\n\\n":"")+"Tell me which file to edit, for example: `apps/web/src/App.tsx`.";
+   answer="I can prepare a code change, but I need the exact repository file path so I don't modify the wrong file.\n\n"+(candidates.length?"Possible matches:\n"+candidates.join("\n")+"\n\n":"")+"Tell me which file to edit, for example: apps/web/src/App.tsx.";
    intent={...intent,kind:"clarification",destination:"files",confidence:.95,explanation:answer,clarificationQuestion:null,relevantPaths:candidates,provider:"repository-data"};
   }else if(!paths.includes(requestedFilePath)){
-   answer="I couldn't find `"+requestedFilePath+"` on branch "+ref+". No files were changed. Check the path or select an existing file from the Files section.";
+   answer="I couldn't find "+requestedFilePath+" on branch "+ref+". No files were changed. Check the path or select an existing file from the Files section.";
    intent={...intent,kind:"clarification",destination:"files",confidence:1,explanation:answer,clarificationQuestion:null,relevantPaths:[],provider:"repository-data"};
   }else if(!userApiKey||!userModel||!providerConfig){
-   answer="I identified `"+requestedFilePath+"` as the target, but no usable model credential is available. Save a provider API key in Assistant settings, then repeat the request. No files were changed.";
+   answer="I identified "+requestedFilePath+" as the target, but no usable model credential is available. Save a provider API key in Assistant settings, then repeat the request. No files were changed.";
    intent={...intent,kind:"clarification",destination:"files",confidence:1,explanation:answer,clarificationQuestion:null,relevantPaths:[requestedFilePath],provider:"repository-data"};
   }else{
    const generated=await generateCloudFileEdit(a,uid,{repository_id:repositoryId,branch:ref,path:requestedFilePath,request,provider,provider_api_key:userApiKey,model:userModel});
    const planResult=await createCloudOperationPlan(a,uid,{repository_id:repositoryId,branch:ref,summary:generated.proposal.summary,commit_message:"feat: "+generated.proposal.summary.slice(0,160),files:[{path:requestedFilePath,content:generated.proposal.content,expected_sha:generated.proposal.expectedSha}]});
    const plan=planResult.plan;
-   answer="I prepared a proposed edit for `"+requestedFilePath+"` on "+ref+". Nothing has been committed yet. Review the original and proposed content, then explicitly approve or reject the change.\\n\\n"+generated.proposal.summary+"\\nPlan expires in 10 minutes.";
+   answer="I prepared a proposed edit for "+requestedFilePath+" on "+ref+". Nothing has been committed yet. Review the original and proposed content, then explicitly approve or reject the change.\n\n"+generated.proposal.summary+"\nPlan expires in 10 minutes.";
    intent={...intent,kind:"operation-request",destination:"files",confidence:1,explanation:answer,clarificationQuestion:null,relevantPaths:[requestedFilePath],proposal:{summary:generated.proposal.summary,steps:["Review the complete proposed file content below.","Approve to create a commit on "+ref+", or reject to discard the plan."],executable:false,operationType:"commit-files",planId:plan.id,fileChanges:[{path:requestedFilePath,original:generated.proposal.original,content:generated.proposal.content}]},provider:"repository-data"};
   }
  }else if(asksPullRequests){
