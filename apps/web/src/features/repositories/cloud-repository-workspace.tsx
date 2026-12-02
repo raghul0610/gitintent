@@ -39,7 +39,7 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository}:{reposi
    <CloudIntentAssistant
     repositoryId={repository.github_repository_id}
     repositoryName={repository.full_name}
-    ref={ref}
+    branch={ref}
     onNavigate={setSection}
     onOpenFile={(path)=>void openFile(path)}
    />
