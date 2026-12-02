@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { clearAIProviderSettings, getAIProviderSettings, saveAIProviderSettings } from "../../features/repositories/local-agent-client";
 import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository, interpretRepositoryIntent } from "../../features/repositories";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
@@ -46,7 +47,70 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [intentLoading, setIntentLoading] = useState(false);
   const [intentResult, setIntentResult] = useState<InterpretedIntent | null>(null);
   const [intentError, setIntentError] = useState<string | null>(null);
+  const [aiSettingsOpen, setAISettingsOpen] = useState(false);
+  const [aiProvider, setAIProvider] = useState<"openrouter" | "ollama">("openrouter");
+  const [aiModel, setAIModel] = useState("openrouter/free");
+  const [aiApiKey, setAIApiKey] = useState("");
+  const [aiConfigured, setAIConfigured] = useState(false);
+  const [aiSettingsLoading, setAISettingsLoading] = useState(false);
+  const [aiSettingsMessage, setAISettingsMessage] = useState<string | null>(null);
   const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
+
+  async function openAISettings() {
+    if (!agentToken) {
+      setAISettingsMessage("Connect the local agent before configuring an AI provider.");
+      setAISettingsOpen(true);
+      return;
+    }
+    setAISettingsOpen(true);
+    setAISettingsLoading(true);
+    setAISettingsMessage(null);
+    try {
+      const settings = await getAIProviderSettings(agentToken);
+      if (settings.provider) setAIProvider(settings.provider);
+      if (settings.model) setAIModel(settings.model);
+      setAIConfigured(settings.configured);
+    } catch (error) {
+      setAISettingsMessage(error instanceof Error ? error.message : "Could not load AI settings.");
+    } finally {
+      setAISettingsLoading(false);
+    }
+  }
+
+  async function handleSaveAISettings() {
+    if (!agentToken) return;
+    setAISettingsLoading(true);
+    setAISettingsMessage(null);
+    try {
+      const settings = await saveAIProviderSettings(agentToken, {
+        provider: aiProvider,
+        model: aiModel.trim(),
+        ...(aiProvider === "openrouter" ? { apiKey: aiApiKey.trim() } : {})
+      });
+      setAIConfigured(settings.configured);
+      setAIApiKey("");
+      setAISettingsMessage("Provider configuration saved in the local agent's memory.");
+    } catch (error) {
+      setAISettingsMessage(error instanceof Error ? error.message : "Could not save AI settings.");
+    } finally {
+      setAISettingsLoading(false);
+    }
+  }
+
+  async function handleClearAISettings() {
+    if (!agentToken) return;
+    setAISettingsLoading(true);
+    try {
+      await clearAIProviderSettings(agentToken);
+      setAIConfigured(false);
+      setAIApiKey("");
+      setAISettingsMessage("Custom AI provider configuration cleared.");
+    } catch (error) {
+      setAISettingsMessage(error instanceof Error ? error.message : "Could not clear AI settings.");
+    } finally {
+      setAISettingsLoading(false);
+    }
+  }
 
   async function handleInterpretIntent() {
     const requestText = intentText.trim();
@@ -122,6 +186,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
             <span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${repository ? "bg-success" : "bg-warning"}`} />
             {repository ? repository.name : "No repository"}
           </Badge>
+          <IconButton icon="settings" label="AI settings" size="sm" onClick={() => void openAISettings()} />
           <Button size="sm" onClick={() => setConnectOpen(true)} title="Connect or switch the local repository">
             <Icon name="plus" size="sm" />
             <span className="hidden sm:inline">{repository ? "Change repository" : "Connect repository"}</span>
@@ -295,6 +360,50 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
         </div>
         <span className="font-mono">GITINTENT · 0.1.0</span>
       </footer>
+      {aiSettingsOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAISettingsOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="ai-settings-title" className="w-full max-w-lg rounded-2xl border border-line bg-surface p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="ai-settings-title" className="text-lg font-semibold">AI settings</h2>
+                <p className="mt-1 text-sm text-ink-secondary">Use your own provider account and model for intent understanding.</p>
+              </div>
+              <IconButton icon="close" label="Close AI settings" size="sm" onClick={() => setAISettingsOpen(false)} />
+            </div>
+            <div className="mt-5 grid gap-4">
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium">Provider</span>
+                <select value={aiProvider} onChange={(event) => { const value = event.target.value as "openrouter" | "ollama"; setAIProvider(value); if (value === "ollama" && aiModel === "openrouter/free") setAIModel("qwen2.5:3b"); if (value === "openrouter" && aiModel === "qwen2.5:3b") setAIModel("openrouter/free"); }} className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm">
+                  <option value="openrouter">OpenRouter — cloud models</option>
+                  <option value="ollama">Ollama — local models</option>
+                </select>
+              </label>
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium">Model identifier</span>
+                <input value={aiModel} onChange={(event) => setAIModel(event.target.value)} maxLength={160} placeholder={aiProvider === "ollama" ? "e.g. qwen2.5:3b" : "e.g. openrouter/free"} className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm" />
+              </label>
+              {aiProvider === "openrouter" ? (
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium">OpenRouter API key</span>
+                  <input type="password" autoComplete="off" value={aiApiKey} onChange={(event) => setAIApiKey(event.target.value)} maxLength={4096} placeholder="Enter your API key" className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm" />
+                  <span className="text-xs text-ink-muted">Your key is sent directly to your local agent and kept in memory only. It is not stored in the browser or GitIntent cloud.</span>
+                </label>
+              ) : (
+                <p className="rounded-lg bg-canvas p-3 text-xs leading-5 text-ink-secondary">Ollama must be running on this computer and expose its OpenAI-compatible API at http://127.0.0.1:11434. No API key is required.</p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Badge tone={aiConfigured ? "success" : "neutral"}>{aiConfigured ? "Provider configured" : "Not configured"}</Badge>
+                <div className="flex gap-2">
+                  {aiConfigured ? <Button variant="secondary" size="sm" onClick={() => void handleClearAISettings()} disabled={aiSettingsLoading}>Clear</Button> : null}
+                  <Button size="sm" onClick={() => void handleSaveAISettings()} loading={aiSettingsLoading} disabled={!agentToken || !aiModel.trim() || (aiProvider === "openrouter" && !aiApiKey.trim())}>Save provider</Button>
+                </div>
+              </div>
+              {aiSettingsMessage ? <p role="status" className="text-xs text-ink-secondary">{aiSettingsMessage}</p> : null}
+              <p className="text-xs leading-5 text-ink-muted">If no provider is configured, GitIntent uses its deterministic rule-based interpreter. Provider usage, quotas and charges belong to your provider account.</p>
+            </div>
+          </section>
+        </div>
+      ) : null}
       <RepositoryConnectDialog
         open={connectOpen}
         onOpenChange={setConnectOpen}
