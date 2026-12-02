@@ -247,8 +247,10 @@ async function approveCloudOperation(a:any,uid:string,body:any){
  const run=plan.run_id?{id:plan.run_id}:null;
  const {data:claimed,error:claimError}=await a.from("cloud_operation_plans").update({status:"executing",approved_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId).eq("user_id",uid).eq("status","awaiting_approval").gt("expires_at",new Date().toISOString()).select("*").maybeSingle();
  if(claimError||!claimed)throw Error("This plan was already approved, rejected, or expired.");
- const repository=await connectedRepository(a,uid,Number(plan.github_repository_id)),accessToken=await workspaceToken(Number(repository.github_installation_id),Number(repository.github_repository_id)),api=repoApiPath(repository.full_name);
  try{
+  const repository=await connectedRepository(a,uid,Number(plan.github_repository_id));
+  const accessToken=await workspaceToken(Number(repository.github_installation_id),Number(repository.github_repository_id));
+  const api=repoApiPath(repository.full_name);
   if(repository.full_name!==plan.repository_full_name||Number(repository.github_installation_id)!==Number(plan.installation_id))throw Error("Repository authorization changed. Plan is stale.");
   const ref=await gh(api+"/git/ref/heads/"+encodeURIComponent(plan.target_branch),accessToken);
   if(ref.object?.sha!==plan.base_commit_sha){await a.from("cloud_operation_plans").update({status:"stale"}).eq("id",planId);throw Error("Branch HEAD changed after planning. Prepare a fresh diff.");}
@@ -272,7 +274,7 @@ async function approveCloudOperation(a:any,uid:string,body:any){
   if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Commit verified","Created "+String(commit.sha).slice(0,7)+" on "+plan.target_branch+".");}
   return {success:true,commit:{sha:commit.sha,url:verified.html_url,branch:plan.target_branch,message:plan.commit_message,files:(plan.files as any[]).map((file:any)=>file.path)}};
  }catch(error){
-  await a.from("cloud_operation_plans").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",planId);
+  await a.from("cloud_operation_plans").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",planId).eq("status","executing");
   if(run){await a.from("cloud_operation_runs").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"failed","Execution failed",error instanceof Error?error.message.slice(0,500):"GitHub operation failed.");}
   throw error;
  }
