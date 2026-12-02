@@ -1,0 +1,41 @@
+import "@testing-library/jest-dom/vitest";
+import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+import type {ConnectedRepository} from "../auth/connected-repositories";
+import {CloudRepositoryWorkspace} from "./cloud-repository-workspace";
+import {getCloudBranches,getCloudCommits,getCloudFile,getCloudPullRequests,getCloudTree,compareCloudBranches} from "./github-cloud-workspace";
+vi.mock("./github-cloud-workspace",()=>({
+ getCloudBranches:vi.fn(),getCloudCommits:vi.fn(),getCloudFile:vi.fn(),getCloudPullRequests:vi.fn(),getCloudTree:vi.fn(),compareCloudBranches:vi.fn()
+}));
+const repository:ConnectedRepository={id:"row",github_repository_id:123,github_installation_id:456,full_name:"owner/project",owner_login:"owner",repository_name:"project",default_branch:"main",visibility:"private",html_url:"https://github.com/owner/project",created_at:"2026-12-02T00:00:00Z",updated_at:"2026-12-02T00:00:00Z"};
+beforeEach(()=>{
+ vi.mocked(getCloudBranches).mockResolvedValue({branches:[{name:"main",protected:true,commit:{sha:"abc12345",message:"Initial",authoredAt:"2026-12-01T00:00:00Z"}},{name:"feature/demo",protected:false,commit:{sha:"def12345",message:"Feature",authoredAt:"2026-12-02T00:00:00Z"}}]});
+ vi.mocked(getCloudTree).mockResolvedValue({entries:[{path:"src/App.tsx",type:"blob",size:20,sha:"blob1"},{path:"README.md",type:"blob",size:10,sha:"blob2"}],truncated:false});
+ vi.mocked(getCloudCommits).mockResolvedValue({commits:[{sha:"abc12345",shortSha:"abc1234",message:"Initial commit",author:"Developer",authoredAt:"2026-12-01T00:00:00Z",url:"https://github.com/owner/project/commit/abc12345",parents:[]}]});
+ vi.mocked(getCloudPullRequests).mockResolvedValue({pullRequests:[]});
+ vi.mocked(getCloudFile).mockResolvedValue({file:{path:"src/App.tsx",sha:"blob1",size:20,content:"export default function App() {}",encoding:"utf-8"}});
+ vi.mocked(compareCloudBranches).mockResolvedValue({base:"main",head:"feature/demo",status:"ahead",aheadBy:1,behindBy:0,files:[{filename:"src/App.tsx",status:"modified",additions:2,deletions:1,changes:3,patch:"-old\n+new"}]});
+});
+afterEach(cleanup);
+describe("CloudRepositoryWorkspace",()=>{
+ it("loads repository overview data",async()=>{
+  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  expect(await screen.findByText("Initial commit")).toBeInTheDocument();
+  expect(screen.getByText("owner/project")).toBeInTheDocument();
+  expect(screen.getByText("Repository files")).toBeInTheDocument();
+ });
+ it("previews a selected source file without enabling edits",async()=>{
+  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Files"}));
+  fireEvent.click(await screen.findByRole("button",{name:/src\/App\.tsx/}));
+  expect(await screen.findByText("export default function App() {}")).toBeInTheDocument();
+  expect(screen.getByText("read only")).toBeInTheDocument();
+ });
+ it("compares a selected branch with the default branch",async()=>{
+  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  fireEvent.change(screen.getByLabelText("Branch / ref"),{target:{value:"feature/demo"}});
+  fireEvent.click(screen.getByRole("button",{name:"Changes"}));
+  await waitFor(()=>expect(compareCloudBranches).toHaveBeenCalledWith(123,"main","feature/demo"));
+  expect(await screen.findByText("src/App.tsx")).toBeInTheDocument();
+ });
+});
