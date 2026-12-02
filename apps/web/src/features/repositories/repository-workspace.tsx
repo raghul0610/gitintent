@@ -132,15 +132,7 @@ function ChangesView({
     setLoading(true);
     setError(null);
     fetchRepositoryDiff(repository.path, token, scope, selectedChange.path)
-      .then((result) => {
-        if (!active) return;
-        setDiff(result);
-        if (!selectedFilePath) {
-          const paths = [...new Set(result.patch.split("\n").filter((line) => line.startsWith("+++ b/")).map((line) => line.slice(6).replace(/^"|"$/g, "")))];
-          setCommitFilePaths(paths);
-          if (paths[0]) setSelectedFilePath(paths[0]);
-        }
-      })
+      .then((result) => { if (active) setDiff(result); })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load this diff."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -343,7 +335,15 @@ function HistoryView({ path, token, focusedCommitHash }: { path: string; token: 
     setDiffLoading(true);
     setError(null);
     fetchRepositoryDiff(path, token, "commit", selectedFilePath, selectedHash)
-      .then((result) => { if (active) setDiff(result); })
+      .then((result) => {
+        if (!active) return;
+        setDiff(result);
+        if (!selectedFilePath) {
+          const paths = [...new Set(result.patch.split("\n").filter((line) => line.startsWith("+++ b/")).map((line) => line.slice(6).replace(/^"|"$/g, "")))];
+          setCommitFilePaths(paths);
+          if (paths[0]) setSelectedFilePath(paths[0]);
+        }
+      })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load commit diff."); })
       .finally(() => { if (active) setDiffLoading(false); });
     return () => { active = false; };
