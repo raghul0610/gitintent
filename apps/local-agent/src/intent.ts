@@ -53,7 +53,7 @@ function ruleBasedInterpretation(request: string): InterpretedIntent {
   const normalized = request.toLowerCase().replace(/[^a-z0-9\s/-]/g, " ").replace(/\s+/g, " ").trim();
   // Handle explicit repository questions before keyword scoring. These are read-only
   // information requests, not ambiguous navigation or mutation intents.
-  if (/\\b(inspect|check|show|summari[sz]e)\\b.*\\b(repository state|repo state|repository status|repo status)\\b/.test(normalized)) {
+  if (/\b(inspect|check|show|summari[sz]e)\b.*\b(repository state|repo state|repository status|repo status)\b/.test(normalized)) {
     return result({
       kind: "information", domain: "local-git", destination: "overview",
       capability: "repository-overview", request, confidence: 0.98,
@@ -61,7 +61,7 @@ function ruleBasedInterpretation(request: string): InterpretedIntent {
       provider: "rules"
     });
   }
-  if (/\\b(how many|count|number of)\\b.*\\b(branch|branches)\\b|\\b(branch|branches)\\b.*\\b(how many|count|number)\\b/.test(normalized)) {
+  if (/\b(how many|count|number of)\b.*\b(branch|branches)\b|\b(branch|branches)\b.*\b(how many|count|number)\b/.test(normalized)) {
     return result({
       kind: "information", domain: "local-git", destination: "branches",
       capability: "list-branches", request, confidence: 0.99,
@@ -69,7 +69,7 @@ function ruleBasedInterpretation(request: string): InterpretedIntent {
       provider: "rules"
     });
   }
-  if (/\\b(latest|recent|last)\\b.*\\b(commits?|changes)\\b|\\b(show|list|inspect)\\b.*\\b(commits?|commit history)\\b/.test(normalized)) {
+  if (/\b(latest|recent|last)\b.*\b(commits?|changes)\b|\b(show|list|inspect)\b.*\b(commits?|commit history)\b/.test(normalized)) {
     return result({
       kind: "information", domain: "local-git", destination: "history",
       capability: "recent-commits", request, confidence: 0.96,
@@ -77,7 +77,7 @@ function ruleBasedInterpretation(request: string): InterpretedIntent {
       provider: "rules"
     });
   }
-  if (/\\b(show|list|inspect|what are)\\b.*\\b(changes|modified files|working tree)\\b/.test(normalized)) {
+  if (/\b(show|list|inspect|what are)\b.*\b(changes|modified files|working tree)\b/.test(normalized)) {
     return result({
       kind: "information", domain: "local-git", destination: "changes",
       capability: "working-tree-changes", request, confidence: 0.95,
@@ -176,7 +176,7 @@ export async function interpretIntent(request: string, config: IntentProviderCon
     });
   }
 
-  const inspectionRequest = /\\b(how many|count|number of)\\b.*\\b(branch|branches)\\b|\\b(branch|branches)\\b.*\\b(how many|count|number)\\b|\\b(latest|recent|last)\\b.*\\b(commits?|changes)\\b|\\b(show|list|inspect)\\b.*\\b(commits?|commit history)\\b|\\b(show|list|inspect|what are)\\b.*\\b(changes|modified files|working tree)\\b|\\b(inspect|check|show|summari[sz]e)\\b.*\\b(repository state|repo state|repository status|repo status)\\b/.test(normalizedRequest.toLowerCase());
+  const inspectionRequest = /\b(how many|count|number of)\b.*\b(branch|branches)\b|\b(branch|branches)\b.*\b(how many|count|number)\b|\b(latest|recent|last)\b.*\b(commits?|changes)\b|\b(show|list|inspect)\b.*\b(commits?|commit history)\b|\b(show|list|inspect|what are)\b.*\b(changes|modified files|working tree)\b|\b(inspect|check|show|summari[sz]e)\b.*\b(repository state|repo state|repository status|repo status)\b/.test(normalizedRequest.toLowerCase());
   if (inspectionRequest) return ruleBasedInterpretation(normalizedRequest);
 
   if (!config.baseUrl || !config.model || (config.provider !== "ollama" && !config.apiKey)) {
