@@ -104,8 +104,8 @@
 - Intent routing covers the repository lifecycle and common local Git domains, including working-tree changes, branches, history, remotes, tags, stashes, and core operations.
 - GitHub resource intents have explicit destinations for pull requests, issues, releases, and Actions without claiming that GitHub data access is implemented before Phase 8.
 - The intent output is a validated shared-contract object with a bounded confidence score, domain, destination, explanation, and optional clarification question.
-- Users can configure their own OpenRouter cloud model or local Ollama model through AI Settings; the selected provider is called by their loopback local agent.
-- OpenRouter API keys are submitted directly to the paired local agent, held in process memory only, never returned to the browser, and cleared when the agent stops. Ollama requires no API key.
+- Users can configure their own selected provider cloud model or local Ollama model through AI Settings; the selected provider is called by their loopback local agent.
+- selected provider API keys are submitted directly to the paired local agent, held in process memory only, never returned to the browser, and cleared when the agent stops. Ollama requires no API key.
 - Existing environment variables remain available as optional local-agent startup defaults.
 - A deterministic rule-based fallback remains available when no provider is configured or the provider fails.
 - The LLM is instructed to return structured intent only. Model output is schema-checked and cannot supply shell commands, arbitrary endpoints, or executable arguments.
@@ -147,20 +147,20 @@
 - Relevant file suggestions must be exact paths returned by GitHub for the selected repository; users can open those files in the read-only file explorer.
 - Ambiguous requests receive one focused clarification rather than an invented action.
 - State-changing requests produce a non-executable proposal only. No file edits, Git operations, commits, branch changes or pull-request mutations are performed.
-- Each user supplies their own OpenRouter API key and model ID through the assistant UI (BYOK). GitIntent does not centrally provision or subsidize model usage.
+- Each user supplies their own provider API key and model ID through the assistant UI (BYOK). GitIntent does not centrally provision or subsidize model usage.
 - The key is held only in page memory and sent in the authenticated HTTPS request to the Edge Function; it is not stored in Supabase, browser storage, account settings, or telemetry.
 - The Edge Function uses the submitted key only for that request, never returns or persists it, and falls back to deterministic routing when no key is supplied or the provider fails.
 - Only repository metadata, file paths and recent commit summaries are sent to the optional model. Repository file contents are not included in model prompts.
 - Model output is schema-checked, confidence is bounded, and suggested file paths are intersected with the actual repository tree.
-- Provider failures fall back to deterministic routing; browser clients never receive the GitHub installation token or service-role credential. User-provided OpenRouter keys are request-scoped and never persisted.
+- Provider failures fall back to deterministic routing; browser clients never receive the GitHub installation token or service-role credential. User-provided provider API keys are request-scoped and never persisted.
 - Tests cover navigation routing, clarification, relevant file opening, and non-executable operation proposals.
 
 ## User-owned model credentials (Phase 12)
 
-- Every user brings an OpenRouter API key and selects a model ID in the assistant panel.
+- Every user brings an selected provider API key and selects a model ID in the assistant panel.
 - The key is held in React component memory only, cleared on page reload/unmount, and never written to localStorage, sessionStorage, cookies, Supabase tables, or telemetry.
-- The authenticated Edge Function validates request size and key/model formats, uses the submitted key for one OpenRouter request, and does not echo or persist credentials.
-- No key is shared between users or repositories. Users manage key revocation, provider access, and billing with OpenRouter.
+- The authenticated Edge Function validates request size and key/model formats, uses the submitted key for one selected provider request, and does not echo or persist credentials.
+- No key is shared between users or repositories. Users manage key revocation, provider access, and billing with selected provider.
 - Without a key, the assistant is explicitly in deterministic rules-only mode; it does not imply an LLM is available.
 
 ## Phase 13 boundary
