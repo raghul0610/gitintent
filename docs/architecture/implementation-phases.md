@@ -15,6 +15,8 @@
 11. **Cloud Git workspace** — repository tree, file previews, branch browsing, commit history, branch comparisons and pull-request discovery.
 12. **Repository-aware intent assistant** — persistent conversational interface, repository metadata context, relevant file discovery, clarification and non-executable proposals.
 13. **Approved cloud changes** — scoped file edits, diff review, explicit approval, safe write execution, verification and recovery.
+14. **Persistent assistant and cloud UX** — restore the selected repository, preserve per-repository chat history, and improve the assistant workspace layout.
+15. **Approved cloud Git operations** — server-only operation plans, explicit approval/rejection, stale-state validation, GitHub commit creation, and post-commit verification.
 
 ## Phase 7 acceptance
 
@@ -167,3 +169,17 @@
 
 - Phase 12 does not perform code generation or repository writes.
 - Actual cloud edits require separate implementation of scoped write permissions, diff generation, approval-bound plans, state fingerprints, execution, verification, audit events and recovery.
+
+
+## Phase 15 acceptance
+
+- Cloud write plans are stored server-side and cannot be read or modified by browser roles.
+- Every plan is bound to the authenticated user, connected repository, GitHub installation, target branch HEAD, and expected file blob SHA.
+- Plan creation never mutates GitHub.
+- Approval and rejection are explicit, single-use state transitions.
+- Before execution, repository ownership, installation ownership, branch HEAD, and every file SHA are revalidated.
+- The initial cloud writer supports only bounded UTF-8 text file edits and commit creation through GitHub's Git Data API.
+- Ref updates use `force: false`; no shell, arbitrary Git arguments, force push, delete, merge, or rebase endpoint is exposed.
+- Successful commits are fetched and verified against the expected parent before the operation is marked completed.
+- Activity events record plan readiness, rejection, successful completion, or failure.
+- Tests cover expiry, duplicate approval, rejected-plan replay, stale branch/file state, and successful verification before enabling production execution.
