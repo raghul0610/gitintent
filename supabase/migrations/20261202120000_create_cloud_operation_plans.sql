@@ -11,6 +11,7 @@ create table if not exists public.cloud_operation_plans (
   summary text not null check (char_length(summary) between 1 and 500),
   commit_message text not null check (char_length(commit_message) between 1 and 200),
   files jsonb not null check (jsonb_typeof(files) = 'array' and jsonb_array_length(files) between 1 and 20),
+  run_id uuid references public.cloud_operation_runs(id) on delete set null,
   status text not null default 'awaiting_approval' check (status in ('awaiting_approval','approved','executing','completed','failed','rejected','expired','stale')),
   result_commit_sha text,
   expires_at timestamptz not null default (now() + interval '10 minutes'),
