@@ -133,8 +133,8 @@ export function CloudIntentAssistant({
       return;
     }
     const ordinalWords: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
-    const commitMatch = request.match(/\\b(?:show|open|view|select|inspect|go to)\\s+(?:(?:the)\\s+)?(\\d+)(?:st|nd|rd|th)?\\s+commit\\b|\\b(?:show|open|view|select|inspect)\\s+(?:the\\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\\s+commit\\b/i);
-    const commitIndex = commitMatch ? Number(commitMatch[1] ?? ordinalWords[(commitMatch[2] ?? "").toLowerCase()]) : 0;
+    const commitMatch = request.match(/(?:\b(?:show|open|view|select|inspect|go to)\s+(?:the\s+)?(?:(\d+)(?:st|nd|rd|th)?|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\s+commit\b|\b(?:(\d+)(?:st|nd|rd|th)?|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\s+commit\b)/i);
+    const commitIndex = commitMatch ? Number(commitMatch[1] ?? (ordinalWords[(commitMatch[2] ?? "").toLowerCase()] || commitMatch[3]) ?? ordinalWords[(commitMatch[4] ?? "").toLowerCase()]) : 0;
     if (commitIndex > 0) {
       setBusy(true);
       try {
