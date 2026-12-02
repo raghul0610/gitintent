@@ -298,7 +298,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
 
             {activeSection === "repositories" ? (
               <GitHubAppInstallation />
-            ) : {restoringWorkspace ? (
+            ) : restoringWorkspace ? (
 
               <Surface className="flex flex-1 items-center justify-center p-8 text-sm text-ink-secondary">
                 Restoring your previous repository connection…
