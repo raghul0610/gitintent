@@ -124,7 +124,7 @@ async function assistantIntent(a:any,uid:string,body:any){
   gh(api+"/commits?sha="+encodeURIComponent(ref)+"&per_page=8",accessToken)
  ]);
  const paths=(tree.tree??[]).filter((item:any)=>item.type==="blob").slice(0,1500).map((item:any)=>String(item.path));
- const context={repository:repository.full_name,branch:ref,defaultBranch:commitList?.[0]?.commit?.tree?.sha?undefined:undefined,fileCount:paths.length,recentCommits:(commitList??[]).slice(0,8).map((item:any)=>({message:String(item.commit?.message??"").slice(0,180),author:String(item.commit?.author?.name??"Unknown").slice(0,80),authoredAt:item.commit?.author?.date??null,sha:String(item.sha??"").slice(0,12)}))};
+ const context={repository:repository.full_name,branch:ref,defaultBranch:repository.default_branch??"main",fileCount:paths.length,recentCommits:(commitList??[]).slice(0,8).map((item:any)=>({message:String(item.commit?.message??"").slice(0,180),author:String(item.commit?.author?.name??"Unknown").slice(0,80),authoredAt:item.commit?.author?.date??null,sha:String(item.sha??"").slice(0,12)}))};
  let intent:any=assistantFallback(request,paths,repository.full_name,ref);
  const key=Deno.env.get("GITINTENT_OPENROUTER_API_KEY")??"",model=Deno.env.get("GITINTENT_OPENROUTER_MODEL")??"";
  if(key&&model){
