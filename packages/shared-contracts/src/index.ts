@@ -162,3 +162,24 @@ export interface InterpretedIntent {
   explanation: string;
   provider: "llm" | "rules";
 }
+
+ 
+export type CloudOperationStatus =
+  | "queued"
+  | "preparing"
+  | "awaiting_approval"
+  | "running"
+  | "verifying"
+  | "completed"
+  | "failed"
+  | "rejected";
+
+export interface CloudOperationEvent {
+  id: string;
+  run_id: string;
+  sequence: number;
+  status: CloudOperationStatus;
+  step: string;
+  message: string;
+  created_at: string;
+}
