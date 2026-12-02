@@ -8,7 +8,7 @@ export interface CloudAssistantIntent {
   explanation: string;
   clarificationQuestion: string | null;
   relevantPaths: string[];
-  proposal: { summary: string; steps: string[]; executable: false } | null;
+  proposal: { summary: string; steps: string[]; executable: false; operationType?: "close-pull-request"; planId?: string; pullRequestNumber?: number; pullRequestUrl?: string } | null;
   provider: string;
 }
 export interface CloudAssistantContext {
