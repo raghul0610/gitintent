@@ -39,7 +39,7 @@ export function CloudIntentAssistant({
         intent,
         context: result.context
       }]);
-      if (intent.kind !== "clarification" && intent.destination !== "general") {
+      if ((intent.kind === "navigation" || intent.kind === "information") && intent.destination !== "general") {
         onNavigate(intent.destination);
       }
     } catch (reason) {
