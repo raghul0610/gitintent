@@ -122,12 +122,13 @@ Remote fetch/pull/push, merge conflict resolution, tag mutation and GitHub-side 
 
 The Intent Assistant routes natural-language requests across grouped Git and GitHub capabilities. It does not translate user text into shell commands. The local agent validates the returned intent against a fixed destination catalog.
 
-An optional OpenAI-compatible chat-completions provider can improve interpretation of less common or context-heavy requests. Configure these variables in the environment of the local-agent process before starting it:
+AI inference uses a per-user provider configuration managed by that user's local agent. Open **AI settings** in the workspace to choose:
 
-- `GITINTENT_LLM_BASE_URL`: provider API base URL, for example the provider's OpenAI-compatible `/v1` base.
-- `GITINTENT_LLM_API_KEY`: provider API key.
-- `GITINTENT_LLM_MODEL`: model identifier.
+- **OpenRouter** — enter your own API key and an OpenRouter model ID (for example, `openrouter/free` or a model ID from the OpenRouter catalog). Your provider account controls free-tier quotas, billing and model availability.
+- **Ollama** — enter a model already pulled locally (for example, `qwen2.5:3b`). Ollama must be running on the same computer at `http://127.0.0.1:11434`; no API key is required.
 
-When all three are present, the local agent sends the request to `{base URL}/chat/completions`. The key stays in the local agent and is never sent to the browser. If the provider is not configured or a request fails, GitIntent uses its deterministic local routing fallback.
+The selected model is called by the local agent through an OpenAI-compatible chat-completions interface. API keys are sent from the browser directly to the loopback local agent, retained in process memory only, and never returned by the configuration endpoint or stored in browser storage / GitIntent cloud. They are cleared when the local agent stops. A user must re-enter their key after restarting the agent. The existing environment variables (`GITINTENT_LLM_BASE_URL`, `GITINTENT_LLM_API_KEY`, and `GITINTENT_LLM_MODEL`) remain available as an optional startup default.
+
+If no provider is configured or inference fails, GitIntent uses its deterministic rule-based fallback. The initial settings UI supports OpenRouter and Ollama; additional native provider adapters and dynamic model discovery can be added without changing the shared intent contract.
 
 Phase 6 identifies and routes intents only. Mutations still require the Phase 7 validated plan and explicit approval flow. Pull requests, issues, releases, and Actions are navigable destinations, but their GitHub data and operations are reserved for Phase 8.
