@@ -4,6 +4,7 @@ import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import type {ConnectedRepository} from "../auth/connected-repositories";
 import {CloudRepositoryWorkspace} from "./cloud-repository-workspace";
 import {getCloudBranches,getCloudCommits,getCloudFile,getCloudPullRequests,getCloudTree,compareCloudBranches} from "./github-cloud-workspace";
+vi.mock("../../components/layout/operation-activity-bar",()=>({OperationActivityBar:()=>null}));
 vi.mock("./github-cloud-workspace",()=>({
  getCloudBranches:vi.fn(),getCloudCommits:vi.fn(),getCloudFile:vi.fn(),getCloudPullRequests:vi.fn(),getCloudTree:vi.fn(),compareCloudBranches:vi.fn()
 }));
@@ -30,6 +31,13 @@ describe("CloudRepositoryWorkspace",()=>{
   fireEvent.click(await screen.findByRole("button",{name:/src\/App\.tsx/}));
   expect(await screen.findByText("export default function App() {}")).toBeInTheDocument();
   expect(screen.getByText(/read only/)).toBeInTheDocument();
+ });
+ it("renders the commit graph and selected commit details",async()=>{
+  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Commit graph"}));
+  expect(screen.getByText("Commit graph")).toBeInTheDocument();
+  expect(screen.getByText(/parent|root commit/)).toBeInTheDocument();
+  expect(screen.getByRole("link",{name:"Open commit on GitHub"})).toHaveAttribute("href","https://github.com/owner/project/commit/abc12345");
  });
  it("exposes the approval-first Operations workspace without offering unsupported cloud mutations",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
