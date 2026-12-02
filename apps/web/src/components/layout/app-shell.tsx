@@ -45,6 +45,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [intentResult, setIntentResult] = useState<InterpretedIntent | null>(null);
+  const [focusedCommitHash, setFocusedCommitHash] = useState<string | null>(null);
   const [aiSettingsOpen, setAISettingsOpen] = useState(false);
   const [aiProvider, setAIProvider] = useState<"openrouter" | "ollama">("openrouter");
   const [aiModel, setAIModel] = useState("openrouter/free");
@@ -265,6 +266,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                 agentToken={agentToken ?? ""}
                 section={activeSection}
                 githubDestination={intentResult?.destination ?? null}
+                focusedCommitHash={focusedCommitHash}
                 refreshing={refreshing}
                 refreshError={refreshError}
                 onRefresh={handleRefreshRepository}
@@ -295,11 +297,13 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
             onRefresh={() => void handleRefreshRepository()}
             onIntent={(intent) => {
               setIntentResult(intent);
+              if (intent.destination !== "history") setFocusedCommitHash(null);
               if (intent.domain === "github") setActiveSection("github");
               else if (intent.destination && intent.domain === "local-git") {
                 setActiveSection(intent.destination as WorkspaceSection);
               }
             }}
+            onFocusCommit={(hash) => { setFocusedCommitHash(hash); setActiveSection("history"); }}
           />
         ) : null}
       </div>
