@@ -12,6 +12,9 @@
 8. **GitHub and pull requests** — GitHub authorization, PR lifecycle, reviews, checks, mergeability, merge operations.
 9. **Security and verification** — permission enforcement, audit, safe execution, state synchronization, recovery.
 10. **Customization and production readiness** — resizable panels, accessibility, performance, comprehensive tests and deployment.
+11. **Cloud Git workspace** — repository tree, file previews, branch browsing, commit history, branch comparisons and pull-request discovery.
+12. **Repository-aware intent assistant** — persistent conversational interface, repository metadata context, relevant file discovery, clarification and non-executable proposals.
+13. **Approved cloud changes** — scoped file edits, diff review, explicit approval, safe write execution, verification and recovery.
 
 ## Phase 7 acceptance
 
@@ -133,3 +136,24 @@
 - The browser never receives GitHub App private keys, installation access tokens, or service-role credentials.
 - Every cloud workspace request is authenticated, verifies that the repository is connected to the current user, and mints a repository-scoped installation token.
 - Empty repositories, binary files, oversized files, truncated trees and API failures have explicit UI states.
+
+
+## Phase 12 — repository-aware intent assistant
+
+- A persistent assistant is available beside the cloud repository workspace and follows the selected repository and branch.
+- Every request is authenticated and checked against the user's connected repository before repository context is loaded.
+- Context includes the selected repository, branch, bounded file-path inventory and recent commit metadata. File contents are not sent to the language model automatically.
+- The assistant classifies navigation, information, operation requests, clarification and unsupported requests into a bounded response contract.
+- Relevant file suggestions must be exact paths returned by GitHub for the selected repository; users can open those files in the read-only file explorer.
+- Ambiguous requests receive one focused clarification rather than an invented action.
+- State-changing requests produce a non-executable proposal only. No file edits, Git operations, commits, branch changes or pull-request mutations are performed.
+- The optional OpenRouter provider runs server-side only when GITINTENT_OPENROUTER_API_KEY and GITINTENT_OPENROUTER_MODEL are configured as Supabase Edge Function secrets. Otherwise, deterministic routing remains available.
+- Only repository metadata, file paths and recent commit summaries are sent to the optional model. Repository file contents are not included in model prompts.
+- Model output is schema-checked, confidence is bounded, and suggested file paths are intersected with the actual repository tree.
+- Provider failures fall back to deterministic routing; browser clients never receive the OpenRouter key, GitHub installation token, or service-role credential.
+- Tests cover navigation routing, clarification, relevant file opening, and non-executable operation proposals.
+
+## Phase 13 boundary
+
+- Phase 12 does not perform code generation or repository writes.
+- Actual cloud edits require separate implementation of scoped write permissions, diff generation, approval-bound plans, state fingerprints, execution, verification, audit events and recovery.
