@@ -160,3 +160,28 @@ export async function interpretRepositoryIntent(requestText: string, token: stri
   });
   return result.intent;
 }
+
+
+export interface AIProviderSettings {
+  provider: "openrouter" | "ollama" | null;
+  model: string;
+  configured: boolean;
+}
+
+export async function getAIProviderSettings(token: string): Promise<AIProviderSettings> {
+  return request<AIProviderSettings>("/v1/ai/config", { token, body: { action: "get" } });
+}
+
+export async function saveAIProviderSettings(
+  token: string,
+  settings: { provider: "openrouter" | "ollama"; model: string; apiKey?: string }
+): Promise<AIProviderSettings> {
+  return request<AIProviderSettings>("/v1/ai/config", {
+    token,
+    body: { action: "set", ...settings }
+  });
+}
+
+export async function clearAIProviderSettings(token: string): Promise<void> {
+  await request<{ configured: boolean }>("/v1/ai/config", { token, body: { action: "clear" } });
+}
