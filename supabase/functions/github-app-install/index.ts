@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const APP_ID=Deno.env.get("GITHUB_APP_ID")??"";
 const APP_SLUG=Deno.env.get("GITHUB_APP_SLUG")??"gitintent-cloud";
-const PRIVATE_KEY=(Deno.env.get("GITHUB_APP_PRIVATE_KEY")??"").replace(/\\n/g,"\n");
+const PRIVATE_KEY=(Deno.env.get("GITHUB_APP_PRIVATE_KEY")??"").replace(/\n/g,"\n");
 const STATE_SECRET=Deno.env.get("GITHUB_INSTALL_STATE_SECRET")??"";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")??"";
 const SUPABASE_SECRET=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??(()=>{try{return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")??"{}").default??""}catch{return ""}})();
@@ -213,7 +213,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksRecent=/\b(recent|latest)\b/.test(normalized)&&/\b(commit|commits|history|log)\b/.test(normalized);
  let evidenceCommit:any=null;
  const asksPullRequests=/\\b(pull requests?|prs?)\\b/.test(normalized);
- const asksCodeChange=!asksPullRequests&&/\\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\\b/.test(normalized);
+ const asksCodeChange=!asksPullRequests&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
  if(asksCodeChange){
   const requestedFilePath=request.match(/(?:^|[\\s\x60])((?:[\\w.-]+\\/)*[\\w.-]+\\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\\s\x60])/i)?.[1]??"";
   if(!requestedFilePath){
