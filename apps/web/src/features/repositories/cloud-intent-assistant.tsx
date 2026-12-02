@@ -5,11 +5,11 @@ import { askCloudAssistant, type CloudAssistantContext, type CloudAssistantInten
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
 export function CloudIntentAssistant({
-  repositoryId, repositoryName, ref, onNavigate, onOpenFile
+  repositoryId, repositoryName, branch, onNavigate, onOpenFile
 }: {
   repositoryId: number;
   repositoryName: string;
-  ref: string;
+  branch: string;
   onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests") => void;
   onOpenFile: (path: string) => void;
 }) {
@@ -29,7 +29,7 @@ export function CloudIntentAssistant({
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
     setBusy(true);
     try {
-      const result = await askCloudAssistant(repositoryId, ref, request);
+      const result = await askCloudAssistant(repositoryId, branch, request);
       const intent = result.intent;
       setMessages(current => [...current, {
         id: crypto.randomUUID(), role: "assistant",
