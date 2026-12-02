@@ -112,6 +112,11 @@ function assistantFallback(request:string,paths:string[],repository:string,ref:s
 }
 async function assistantIntent(a:any,uid:string,body:any){
  const repositoryId=Number(body.repository_id),ref=typeof body.ref==="string"?body.ref.trim():"",request=typeof body.request==="string"?body.request.trim():"";
+ const userApiKey=typeof body.openrouter_api_key==="string"?body.openrouter_api_key.trim():"";
+ const userModel=typeof body.model==="string"?body.model.trim():"";
+ if(userApiKey.length>512||userModel.length>160)throw Error("Model credentials or model ID exceed the allowed length.");
+ if(userApiKey&&!/^sk-or-v1-[A-Za-z0-9_-]{20,}$/.test(userApiKey))throw Error("Enter a valid OpenRouter API key.");
+ if(userApiKey&&!/^[a-zA-Z0-9._-]+\\/[a-zA-Z0-9._:-]+$/.test(userModel))throw Error("Enter a valid OpenRouter model ID in provider/model format.");
  if(!Number.isSafeInteger(repositoryId)||repositoryId<=0)throw Error("Invalid repository ID.");
  if(!ref||ref.length>255)throw Error("Select a valid branch before asking the assistant.");
  if(!request||request.length>4000)throw Error("Enter a request between 1 and 4,000 characters.");
@@ -127,7 +132,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  const paths=(tree.tree??[]).filter((item:any)=>item.type==="blob").slice(0,500).map((item:any)=>String(item.path));
  const context={repository:repository.full_name,branch:ref,defaultBranch:repository.default_branch??"main",fileCount:paths.length,recentCommits:(commitList??[]).slice(0,8).map((item:any)=>({message:String(item.commit?.message??"").slice(0,180),author:String(item.commit?.author?.name??"Unknown").slice(0,80),authoredAt:item.commit?.author?.date??null,sha:String(item.sha??"").slice(0,12)}))};
  let intent:any=assistantFallback(request,paths,repository.full_name,ref);
- const key=Deno.env.get("GITINTENT_OPENROUTER_API_KEY")??"",model=Deno.env.get("GITINTENT_OPENROUTER_MODEL")??"";
+ const key=userApiKey,model=userModel;
  if(key&&model){
   try{
    const response=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},signal:AbortSignal.timeout(12000),body:JSON.stringify({model,temperature:0,response_format:{type:"json_object"},messages:[
