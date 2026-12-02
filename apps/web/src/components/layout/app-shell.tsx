@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { clearAIProviderSettings, getAIProviderSettings, saveAIProviderSettings } from "../../features/repositories/local-agent-client";
 import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
-import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository, interpretRepositoryIntent } from "../../features/repositories";
+import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository } from "../../features/repositories";
+import { IntentChatAssistant } from "./intent-chat-assistant";
 import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
 type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "github";
@@ -43,10 +44,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [connectOpen, setConnectOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const [intentText, setIntentText] = useState("");
-  const [intentLoading, setIntentLoading] = useState(false);
   const [intentResult, setIntentResult] = useState<InterpretedIntent | null>(null);
-  const [intentError, setIntentError] = useState<string | null>(null);
   const [aiSettingsOpen, setAISettingsOpen] = useState(false);
   const [aiProvider, setAIProvider] = useState<"openrouter" | "ollama">("openrouter");
   const [aiModel, setAIModel] = useState("openrouter/free");
@@ -113,26 +111,6 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
       setAISettingsMessage(error instanceof Error ? error.message : "Could not clear AI settings.");
     } finally {
       setAISettingsLoading(false);
-    }
-  }
-
-  async function handleInterpretIntent() {
-    const requestText = intentText.trim();
-    if (!requestText || intentLoading) return;
-    setIntentLoading(true);
-    setIntentError(null);
-    setIntentResult(null);
-    try {
-      const interpreted = await interpretRepositoryIntent(requestText, agentToken ?? "");
-      setIntentResult(interpreted);
-      if (interpreted.domain === "github") setActiveSection("github");
-      else if (interpreted.destination && interpreted.domain === "local-git") {
-        setActiveSection(interpreted.destination as WorkspaceSection);
-      }
-    } catch (error) {
-      setIntentError(error instanceof Error ? error.message : "Intent interpretation failed.");
-    } finally {
-      setIntentLoading(false);
     }
   }
 
@@ -311,49 +289,18 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
         </main>
 
         {assistantOpen ? (
-          <aside aria-label="Intent assistant" className="hidden w-[19rem] shrink-0 flex-col border-l border-line bg-surface/50 xl:flex">
-            <div className="flex h-14 items-center justify-between border-b border-line px-4">
-              <h2 className="text-sm font-semibold">Intent assistant</h2>
-              <Badge tone="neutral">Preview</Badge>
-            </div>
-            <div className="flex flex-1 flex-col p-4">
-              <div className="rounded-xl border border-line bg-surface p-3">
-                <p className="text-sm font-medium">Start with an outcome</p>
-                <p className="mt-2 text-xs leading-5 text-ink-secondary">
-                  Describe what you want to accomplish with Git. GitIntent will inspect repository context before proposing any operation.
-                </p>
-              </div>
-              <div className="mt-auto">
-                <label htmlFor="intent-input" className="mb-2 block text-xs font-medium text-ink-secondary">Your intent</label>
-                <textarea
-                  id="intent-input"
-                  rows={4}
-                  value={intentText}
-                  onChange={(event) => setIntentText(event.target.value)}
-                  onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) void handleInterpretIntent(); }}
-                  maxLength={4000}
-                  placeholder="e.g. Show my open pull requests, explain why this branch is behind, or create a feature branch..."
-                  className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
-                />
-                <Button className="mt-2 w-full" onClick={() => void handleInterpretIntent()} loading={intentLoading} disabled={!intentText.trim() || !agentToken}>
-                  Understand intent
-                </Button>
-                {intentError ? <p role="alert" className="mt-2 text-xs text-danger">{intentError}</p> : null}
-                {intentResult ? (
-                  <div className="mt-3 rounded-lg border border-line bg-surface p-3" aria-live="polite">
-                    <p className="text-xs font-semibold text-ink">{intentResult.capability.replace(/-/g, " ")}</p>
-                    <p className="mt-1 text-xs leading-5 text-ink-secondary">{intentResult.explanation}</p>
-                    {intentResult.clarificationQuestion ? <p className="mt-2 text-xs text-accent">{intentResult.clarificationQuestion}</p> : null}
-                    {intentResult.domain === "github" ? <p className="mt-2 text-[11px] text-ink-muted">GitHub data and actions require Phase 8 authorization and integration.</p> : null}
-                    {intentResult.kind === "operation-request" ? <p className="mt-2 text-[11px] text-ink-muted">Intent identified. Operation planning and approval are handled by the next phase; nothing was executed.</p> : null}
-                    <p className="mt-2 text-[10px] text-ink-muted">Confidence: {Math.round(intentResult.confidence * 100)}% · {intentResult.provider}</p>
-                  </div>
-                ) : null}
-                {!agentToken ? <p className="mt-2 text-center text-[11px] text-ink-muted">Connect the local agent to use intent routing.</p> : null}
-                <p className="mt-2 text-center text-[11px] text-ink-muted">Press Ctrl+Enter to interpret. No Git command is executed by intent understanding.</p>
-              </div>
-            </div>
-          </aside>
+          <IntentChatAssistant
+            repository={repository}
+            token={agentToken}
+            onRefresh={() => void handleRefreshRepository()}
+            onIntent={(intent) => {
+              setIntentResult(intent);
+              if (intent.domain === "github") setActiveSection("github");
+              else if (intent.destination && intent.domain === "local-git") {
+                setActiveSection(intent.destination as WorkspaceSection);
+              }
+            }}
+          />
         ) : null}
       </div>
 
