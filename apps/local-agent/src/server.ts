@@ -7,7 +7,7 @@ import { interpretIntent, type IntentProviderConfig } from "./intent.js";
 
 const AGENT_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 16 * 1024;
-const REPOSITORY_ENDPOINTS = ["/v1/repositories/discover", "/v1/repositories/status", "/v1/repositories/branches", "/v1/repositories/commits", "/v1/repositories/diff", "/v1/repositories/stashes", "/v1/repositories/remotes", "/v1/repositories/tags", "/v1/repositories/operations/plan", "/v1/repositories/operations/execute", "/v1/intent/interpret"];
+const REPOSITORY_ENDPOINTS = ["/v1/repositories/discover", "/v1/repositories/status", "/v1/repositories/branches", "/v1/repositories/commits", "/v1/repositories/diff", "/v1/repositories/stashes", "/v1/repositories/remotes", "/v1/repositories/tags", "/v1/repositories/operations/plan", "/v1/repositories/operations/execute", "/v1/intent/interpret", "/v1/ai/config"];
 
 interface LocalAgentOptions {
   token: string;
@@ -50,6 +50,7 @@ function requirePairingToken(request: IncomingMessage, expectedToken: string): b
 }
 
 export function createLocalAgentServer(options: LocalAgentOptions): Server {
+  let activeIntentProvider: IntentProviderConfig = { ...options.intentProvider };
   return createServer(async (request, response) => {
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Cache-Control", "no-store");
@@ -113,12 +114,45 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
       }
 
       const body = await readJsonBody(request);
+      if (pathname === "/v1/ai/config") {
+        if (body.action === "get") {
+          sendJson(response, 200, {
+            provider: activeIntentProvider.provider ?? (activeIntentProvider.baseUrl?.includes("openrouter.ai") ? "openrouter" : activeIntentProvider.baseUrl?.includes("11434") ? "ollama" : null),
+            model: activeIntentProvider.model ?? "",
+            configured: Boolean(activeIntentProvider.baseUrl && activeIntentProvider.model && (activeIntentProvider.provider === "ollama" || activeIntentProvider.apiKey))
+          });
+          return;
+        }
+        if (body.action === "clear") {
+          activeIntentProvider = {};
+          sendJson(response, 200, { configured: false });
+          return;
+        }
+        if (body.action !== "set" || (body.provider !== "openrouter" && body.provider !== "ollama")) {
+          throw new GitIntegrationError("INVALID_AI_PROVIDER_CONFIG", "Choose OpenRouter or Ollama and provide a valid configuration.", 400);
+        }
+        if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) {
+          throw new GitIntegrationError("INVALID_AI_MODEL", "A model identifier of 1 to 160 characters is required.", 400);
+        }
+        if (body.provider === "openrouter" && (typeof body.apiKey !== "string" || !body.apiKey.trim() || body.apiKey.length > 4096)) {
+          throw new GitIntegrationError("AI_API_KEY_REQUIRED", "An OpenRouter API key is required.", 400);
+        }
+        activeIntentProvider = {
+          provider: body.provider,
+          baseUrl: body.provider === "openrouter" ? "https://openrouter.ai/api/v1" : "http://127.0.0.1:11434/v1",
+          apiKey: typeof body.apiKey === "string" ? body.apiKey.trim() : undefined,
+          model: body.model.trim()
+        };
+        sendJson(response, 200, { configured: true, provider: body.provider, model: body.model.trim() });
+        return;
+      }
+
       if (pathname === "/v1/intent/interpret") {
         if (typeof body.request !== "string") {
           throw new GitIntegrationError("INTENT_REQUEST_REQUIRED", "A natural-language request is required.", 400);
         }
         sendJson(response, 200, {
-          intent: await interpretIntent(body.request, options.intentProvider)
+          intent: await interpretIntent(body.request, activeIntentProvider)
         });
         return;
       }
