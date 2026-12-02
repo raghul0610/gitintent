@@ -32,6 +32,42 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
   { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
   { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },
+  { id: "github", label: "GitHub", icon: "pull", description: "Explore pull requests, issues, releases and Actions." },
+  { id: "repositories", label: "Repositories", icon: "folder", description: "Install GitIntent Cloud and select repositories." }
+];port { useEffect, useState } from "react";
+import { useAuth, GitHubAppInstallation } from "../../features/auth";
+import { clearAIProviderSettings, getAIProviderSettings, saveAIProviderSettings } from "../../features/repositories/local-agent-client";
+import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
+import { RepositoryConnectDialog, RepositoryWorkspace, discoverLocalRepository, refreshLocalRepository } from "../../features/repositories";
+import { IntentChatAssistant } from "./intent-chat-assistant";
+import { OperationActivityBar } from "./operation-activity-bar";
+import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
+
+type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "github" | "repositories";
+
+const WORKSPACE_STORAGE_KEY = "gitintent.workspace.v1";
+const AGENT_TOKEN_SESSION_KEY = "gitintent.agent-token.v1";
+type PersistedWorkspace = { repositoryPath: string | null; activeSection: WorkspaceSection; sidebarCollapsed: boolean; assistantOpen: boolean; focusedCommitHash: string | null };
+const workspaceSections: WorkspaceSection[] = ["overview", "changes", "branches", "history", "stashes", "remotes", "tags", "operations", "github", "repositories"];
+function readPersistedWorkspace(): PersistedWorkspace {
+  const fallback: PersistedWorkspace = { repositoryPath: null, activeSection: "overview", sidebarCollapsed: false, assistantOpen: true, focusedCommitHash: null };
+  try {
+    const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (!raw) return fallback;
+    const value = JSON.parse(raw) as Partial<PersistedWorkspace>;
+    return { repositoryPath: typeof value.repositoryPath === "string" ? value.repositoryPath : null, activeSection: workspaceSections.includes(value.activeSection as WorkspaceSection) ? value.activeSection as WorkspaceSection : fallback.activeSection, sidebarCollapsed: typeof value.sidebarCollapsed === "boolean" ? value.sidebarCollapsed : fallback.sidebarCollapsed, assistantOpen: typeof value.assistantOpen === "boolean" ? value.assistantOpen : fallback.assistantOpen, focusedCommitHash: typeof value.focusedCommitHash === "string" ? value.focusedCommitHash : null };
+  } catch { return fallback; }
+}
+function readAgentToken(): string | null { try { return window.sessionStorage.getItem(AGENT_TOKEN_SESSION_KEY); } catch { return null; } }
+const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; description: string }> = [
+  { id: "overview", label: "Overview", icon: "folder", description: "Your repository workspace at a glance." },
+  { id: "changes", label: "Changes", icon: "fileDiff", description: "Review modified, staged, and untracked files." },
+  { id: "branches", label: "Branches", icon: "branch", description: "Inspect local and remote branch context." },
+  { id: "history", label: "History", icon: "history", description: "Explore the commit graph and inspect commit diffs." },
+  { id: "stashes", label: "Stashes", icon: "archive", description: "Review saved working-tree snapshots." },
+  { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
+  { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
+  { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },
   { id: "github", label: "GitHub", icon: "pull", description: "Explore pull requests, issues, releases and Actions." },\n  { id: "repositories", label: "Repositories", icon: "folder", description: "Install GitIntent Cloud and select repositories." },\n  { id: "repositories", label: "Repositories", icon: "folder", description: "Install GitIntent Cloud and select repositories." }
 ];
 
