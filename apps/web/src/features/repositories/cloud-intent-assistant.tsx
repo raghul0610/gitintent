@@ -14,8 +14,9 @@ export function CloudIntentAssistant({
   onOpenFile: (path: string) => void;
 }) {
   const [input, setInput] = useState("");
-  const [openRouterApiKey, setOpenRouterApiKey] = useState("");
-  const [model, setModel] = useState("openai/gpt-4o-mini");
+  const [provider, setProvider] = useState("openai");
+  const [providerApiKey, setProviderApiKey] = useState("");
+  const [model, setModel] = useState("gpt-4o-mini");
   const [messages, setMessages] = useState<Message[]>([{
     id: "welcome", role: "assistant",
     text: `I’m connected to ${repositoryName}. Ask about its structure, branches, commits, changes or pull requests. I can identify relevant files and prepare a proposal, but I won’t modify the repository.`
@@ -31,7 +32,7 @@ export function CloudIntentAssistant({
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
     setBusy(true);
     try {
-      const result = await askCloudAssistant(repositoryId, branch, request, openRouterApiKey, model);
+      const result = await askCloudAssistant(repositoryId, branch, request, provider, providerApiKey, model);
       const intent = result.intent;
       setMessages(current => [...current, {
         id: crypto.randomUUID(), role: "assistant",
@@ -59,13 +60,17 @@ export function CloudIntentAssistant({
       <Badge tone="neutral">Repository-aware</Badge>
     </header>
     <section aria-label="AI model settings" className="shrink-0 border-b border-line p-3">
-      <div className="mb-2 flex items-center justify-between gap-2"><p className="text-xs font-semibold">Your AI provider</p><Badge tone={openRouterApiKey.trim() ? "success" : "warning"}>{openRouterApiKey.trim() ? "BYOK configured" : "Rules-only mode"}</Badge></div>
-      <label htmlFor="cloud-openrouter-key" className="mb-1 block text-[11px] text-ink-secondary">OpenRouter API key</label>
-      <input id="cloud-openrouter-key" aria-label="OpenRouter API key" type="password" autoComplete="off" value={openRouterApiKey} onChange={event => setOpenRouterApiKey(event.target.value)} placeholder="sk-or-v1-…" maxLength={512} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
+      <div className="mb-2 flex items-center justify-between gap-2"><p className="text-xs font-semibold">Your AI provider</p><Badge tone={providerApiKey.trim() ? "success" : "warning"}>{providerApiKey.trim() ? "BYOK configured" : "Rules-only mode"}</Badge></div>
+      <label htmlFor="cloud-model-provider" className="mb-1 block text-[11px] text-ink-secondary">Model provider</label>
+      <select id="cloud-model-provider" aria-label="Model provider" value={provider} onChange={event => setProvider(event.target.value)} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink">
+        <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="together">Together AI</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option>
+      </select>
+      <label htmlFor="cloud-provider-key" className="mb-1 mt-2 block text-[11px] text-ink-secondary">Your {provider === "google" ? "Google AI" : provider[0].toUpperCase() + provider.slice(1)} API key</label>
+      <input id="cloud-provider-key" aria-label="Provider API key" type="password" autoComplete="off" value={providerApiKey} onChange={event => setProviderApiKey(event.target.value)} placeholder="Paste your provider API key" maxLength={512} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
       <label htmlFor="cloud-openrouter-model" className="mb-1 mt-2 block text-[11px] text-ink-secondary">Model ID</label>
-      <input id="cloud-openrouter-model" aria-label="Model ID" value={model} onChange={event => setModel(event.target.value)} placeholder="provider/model-name" maxLength={160} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
-      <p className="mt-2 text-[10px] leading-4 text-ink-muted">Bring your own OpenRouter key and model. The key stays in this page's memory, is sent only to GitIntent over HTTPS for each request, and is never saved to your account or browser storage.</p>
-      <button type="button" onClick={() => setOpenRouterApiKey("")} disabled={!openRouterApiKey} className="mt-2 text-[10px] font-medium text-accent hover:underline disabled:opacity-40">Clear API key</button>
+      <input id="cloud-openrouter-model" aria-label="Model ID" value={model} onChange={event => setModel(event.target.value)} placeholder={provider === "openai" ? "gpt-4o-mini" : provider === "google" ? "gemini-2.5-flash" : provider === "anthropic" ? "claude-sonnet-4-5" : "provider-specific model ID"} maxLength={160} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
+      <p className="mt-2 text-[10px] leading-4 text-ink-muted">Bring your own provider key and choose a model supported by that provider. The key stays in this page's memory and is sent only to GitIntent over HTTPS for each request. It is not saved to your account or browser storage.</p>
+      <button type="button" onClick={() => setProviderApiKey("")} disabled={!providerApiKey} className="mt-2 text-[10px] font-medium text-accent hover:underline disabled:opacity-40">Clear API key</button>
     </section>
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" aria-live="polite">
       {messages.map(message => <div key={message.id} className={message.role === "user" ? "ml-5 self-end rounded-xl rounded-br-sm bg-accent px-3 py-2.5 text-sm text-white" : "mr-1 self-start rounded-xl rounded-bl-sm border border-line bg-canvas px-3 py-2.5 text-sm text-ink"}>
