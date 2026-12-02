@@ -89,7 +89,9 @@
 - Intent routing covers the repository lifecycle and common local Git domains, including working-tree changes, branches, history, remotes, tags, stashes, and core operations.
 - GitHub resource intents have explicit destinations for pull requests, issues, releases, and Actions without claiming that GitHub data access is implemented before Phase 8.
 - The intent output is a validated shared-contract object with a bounded confidence score, domain, destination, explanation, and optional clarification question.
-- An optional OpenAI-compatible chat-completions provider runs only in the local agent; API credentials are read from environment variables and never sent to the browser.
+- Users can configure their own OpenRouter cloud model or local Ollama model through AI Settings; the selected provider is called by their loopback local agent.
+- OpenRouter API keys are submitted directly to the paired local agent, held in process memory only, never returned to the browser, and cleared when the agent stops. Ollama requires no API key.
+- Existing environment variables remain available as optional local-agent startup defaults.
 - A deterministic rule-based fallback remains available when no provider is configured or the provider fails.
 - The LLM is instructed to return structured intent only. Model output is schema-checked and cannot supply shell commands, arbitrary endpoints, or executable arguments.
 - State-changing requests are identified but not executed. Phase 7 planning and approval plus Phase 5 typed handlers remain mandatory.
