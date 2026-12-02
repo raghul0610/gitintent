@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { GitOperation, GitOperationPlan, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
-import { createRepositoryOperationPlan, executeRepositoryOperation, interpretRepositoryIntent } from "../../features/repositories/local-agent-client";
+import { createRepositoryOperationPlan, executeRepositoryOperation, interpretRepositoryIntent, rejectRepositoryOperationPlan } from "../../features/repositories/local-agent-client";
 import { Badge, Button } from "../ui";
 
 interface IntentChatAssistantProps {
@@ -127,10 +127,19 @@ export function IntentChatAssistant({ repository, token, onRefresh, onIntent }: 
     }
   }
 
-  function reject(plan: GitOperationPlan) {
-    if (pendingPlanId !== plan.id) return;
-    setPendingPlanId(null);
-    append({ id: crypto.randomUUID(), role: "assistant", text: "Plan rejected. No changes were made. Tell me what you’d like to change and I’ll prepare a new proposal." });
+  async function reject(plan: GitOperationPlan) {
+    if (!repository || !token || pendingPlanId !== plan.id || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await rejectRepositoryOperationPlan(repository.path, token, plan.id);
+      setPendingPlanId(null);
+      append({ id: crypto.randomUUID(), role: "assistant", text: "Plan rejected and invalidated. It can no longer be executed. No repository changes were made. Tell me what you’d like to change and I’ll prepare a new proposal." });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not reject the plan.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -155,7 +164,7 @@ export function IntentChatAssistant({ repository, token, onRefresh, onIntent }: 
                 {pendingPlanId === message.plan.id ? (
                   <div className="mt-3 flex gap-2">
                     <Button size="sm" disabled={busy} loading={busy} onClick={() => void approve(message.plan)}>Approve</Button>
-                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => reject(message.plan)}>Reject</Button>
+                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => void reject(message.plan)}>Reject</Button>
                   </div>
                 ) : <p className="mt-2 text-[11px] text-ink-muted">This plan is no longer pending.</p>}
               </div>
