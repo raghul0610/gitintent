@@ -32,7 +32,7 @@ const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; d
   { id: "remotes", label: "Remotes", icon: "push", description: "Inspect configured remote repositories." },
   { id: "tags", label: "Tags", icon: "tag", description: "Browse release and version references." },
   { id: "operations", label: "Operations", icon: "check", description: "Prepare, review, and approve core Git operations." },
-  { id: "github", label: "GitHub", icon: "pull", description: "Explore pull requests, issues, releases and Actions." },\n  { id: "repositories", label: "Repositories", icon: "folder", description: "Install GitIntent Cloud and select repositories." }
+  { id: "github", label: "GitHub", icon: "pull", description: "Explore pull requests, issues, releases and Actions." },\n  { id: "repositories", label: "Repositories", icon: "folder", description: "Install GitIntent Cloud and select repositories." },\n  { id: "repositories", label: "Repositories", icon: "folder", description: "Install GitIntent Cloud and select repositories." }
 ];
 
 function Brand() {
@@ -204,7 +204,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
           </Badge>
           <span className="hidden max-w-40 truncate text-xs text-ink-muted lg:inline" title={user?.email ?? undefined}>{user?.email}</span>
           <IconButton icon="settings" label="AI settings" size="sm" onClick={() => void openAISettings()} />
-          <Button variant="ghost" size="sm" onClick={() => void signOut().catch(() => undefined)}>Sign out</Button>\n          <Button size="sm" variant="secondary" onClick={() => setActiveSection("repositories")}>Repositories</Button>
+          <Button variant="ghost" size="sm" onClick={() => void signOut().catch(() => undefined)}>Sign out</Button>\n          <Button size="sm" variant="secondary" onClick={() => setActiveSection("repositories")}>Repositories</Button>\n          <Button size="sm" variant="secondary" onClick={() => setActiveSection("repositories")}>Repositories</Button>
           <Button size="sm" onClick={() => setConnectOpen(true)} title="Connect or switch the local repository">
             <Icon name="plus" size="sm" />
             <span className="hidden sm:inline">{repository ? "Change repository" : "Connect repository"}</span>
