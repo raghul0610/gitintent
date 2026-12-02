@@ -18,14 +18,14 @@ function resolveOperation(text: string): GitOperation | null {
   const value = text.trim();
   const normalized = value.toLowerCase();
 
-  if (/\b(stash|shelve|put (?:my )?changes aside|temporarily set aside)\b/.test(normalized)
+  if (/\b(stash|shelve|put (?:my )?(?:changes|work|them) aside|set (?:them|my changes) aside|temporarily set aside)\b/.test(normalized)
       && !/\b(apply|pop|drop|list|show)\b/.test(normalized)) {
     return { type: "stash-save", message: "GitIntent stash" };
   }
-  if (/\b(stage|add) (?:all|everything|all changes|all files)\b/.test(normalized)) return { type: "stage-all" };
-  if (/\b(unstage) (?:all|everything|all changes|all files)\b/.test(normalized)) return { type: "unstage-all" };
+  if (/\b(stage|add)\b.*\b(all|everything|all changes|all files)\b/.test(normalized)) return { type: "stage-all" };
+  if (/\b(unstage)\b.*\b(all|everything|all changes|all files)\b/.test(normalized)) return { type: "unstage-all" };
 
-  const branchName = value.match(/\b(?:branch\s+(?:named|called)|(?:create|make|switch to|checkout|delete|remove)\s+(?:a\s+)?branch\s+(?:named|called)?)\s+([a-zA-Z0-9._/-]+)/i)?.[1];
+  const branchName = value.match(/(?:branch\s+(?:named|called)\s+|(?:create|make|switch to|checkout|delete|remove)\s+(?:a\s+)?branch\s+(?:(?:named|called)\s+)?)([a-zA-Z0-9._/-]+)/i)?.[1];
   if (/\b(create|make)\b/.test(normalized) && /\bbranch\b/.test(normalized) && branchName) {
     return { type: "branch-create", name: branchName };
   }
