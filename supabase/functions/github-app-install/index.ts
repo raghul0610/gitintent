@@ -212,7 +212,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksLatest=/\b(latest|newest|most recent|last)\b/.test(normalized)&&/\b(commit|commits|change|history)\b/.test(normalized);
  const asksRecent=/\b(recent|latest)\b/.test(normalized)&&/\b(commit|commits|history|log)\b/.test(normalized);
  let evidenceCommit:any=null;
- const asksPullRequests=/\\b(pull requests?|prs?)\\b/.test(normalized);
+ const asksPullRequests=/\b(pull requests?|prs?)\b/.test(normalized);
  const asksCodeChange=!asksPullRequests&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
  if(asksCodeChange){
   const requestedFilePath=request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1]??"";
@@ -236,8 +236,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  }else if(asksPullRequests){
  const asksClosePullRequest=asksPullRequests&&/\b(close|shut)\b/.test(normalized);
  const requestedPrNumber=Number(normalized.match(/#(\d+)/)?.[1]??0);
- if(asksPullRequests){
-  let pullRequests:any[]=[];
+ let pullRequests:any[]=[];
   if(requestedPrNumber){
    const candidate=await gh(api+"/pulls/"+requestedPrNumber,accessToken).catch((error:any)=>{if(String(error).includes("404"))return null;throw error;});
    if(candidate)pullRequests=[candidate];
