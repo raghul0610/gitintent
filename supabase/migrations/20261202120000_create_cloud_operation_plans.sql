@@ -4,6 +4,7 @@ create table if not exists public.cloud_operation_plans (
   user_id uuid not null references auth.users(id) on delete cascade,
   repository_id uuid not null references public.connected_repositories(id) on delete cascade,
   installation_id bigint not null,
+  github_repository_id bigint not null,
   repository_full_name text not null check (repository_full_name ~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'),
   target_branch text not null check (char_length(target_branch) between 1 and 255),
   base_commit_sha text not null check (base_commit_sha ~ '^[0-9a-f]{40}$'),
