@@ -352,7 +352,6 @@ async function assistantIntent(a:any,uid:string,body:any){
   if(!allowedKinds.includes(parsed.kind)||!assistantDestinations.includes(parsed.destination)||typeof parsed.answer!=="string")throw Error("The model response did not match GitIntent's assistant contract.");
   const confidence=typeof parsed.confidence==="number"&&Number.isFinite(parsed.confidence)?Math.max(0,Math.min(1,parsed.confidence)):.5;
   const relevantPaths=Array.isArray(parsed.relevantPaths)?parsed.relevantPaths.filter((path:any)=>typeof path==="string"&&paths.includes(path)).slice(0,5):[];
-  const steps=Array.isArray(parsed.proposal?.steps)?parsed.proposal.steps.filter((step:any)=>typeof step==="string").slice(0,5).map((step:string)=>step.slice(0,240)):[];
   const unsupportedOperation=parsed.kind==="operation-request";
   const proposal=null;
   answer=unsupportedOperation?"I understood that you want a repository change, but I could not prepare a verified executable plan. I will not ask you to confirm an operation that has no server-side plan. The currently supported approved actions are closing an identified open pull request and editing one existing text file when you provide its exact path.":parsed.answer.slice(0,3000);
