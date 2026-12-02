@@ -60,7 +60,7 @@ export function CloudIntentAssistant({
       <Badge tone="neutral">Repository-aware</Badge>
     </header>
     <section aria-label="AI model settings" className="shrink-0 border-b border-line p-3">
-      <div className="mb-2 flex items-center justify-between gap-2"><p className="text-sm font-semibold">Your AI provider</p><Badge tone={providerApiKey.trim() ? "success" : "warning"}>{providerApiKey.trim() ? "BYOK configured" : "Rules-only mode"}</Badge></div>
+      <div className="mb-2 flex items-center justify-between gap-2"><p className="text-sm font-semibold">Your AI provider</p><Badge tone={providerApiKey.trim() ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : "Rules-only mode"}</Badge></div>
       <label htmlFor="cloud-model-provider" className="mb-1 block text-xs text-ink-secondary">Model provider</label>
       <select id="cloud-model-provider" aria-label="Model provider" value={provider} onChange={event => setProvider(event.target.value)} className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink">
         <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="together">Together AI</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option>
