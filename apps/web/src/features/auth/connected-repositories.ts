@@ -38,9 +38,12 @@ export async function listConnectedRepositories(): Promise<ConnectedRepository[]
 
 export async function saveConnectedRepository(repository: ConnectedRepositoryInput): Promise<ConnectedRepository> {
   const client = requireSupabase();
+  const { data: { user }, error: userError } = await client.auth.getUser();
+  if (userError || !user) throw new Error("Sign in before connecting a repository.");
+
   const { data, error } = await client
     .from("connected_repositories")
-    .upsert(repository, { onConflict: "user_id,github_repository_id" })
+    .upsert({ ...repository, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: "user_id,github_repository_id" })
     .select("id, github_repository_id, github_installation_id, full_name, owner_login, repository_name, default_branch, visibility, html_url, created_at, updated_at")
     .single();
 
