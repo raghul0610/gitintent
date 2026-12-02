@@ -29,6 +29,7 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository}:{reposi
  async function openFile(path:string){setLoading(true);setError(null);try{const result=await getCloudFile(repository.github_repository_id,ref,path);setFile(result.file);setSection("files")}catch(e){setError(e instanceof Error?e.message:"Could not load file.")}finally{setLoading(false)}}
  async function compare(){if(ref===defaultBranch){setComparison({base:defaultBranch,head:ref,status:"identical",aheadBy:0,behindBy:0,files:[]});return}setLoading(true);setError(null);try{setComparison(await compareCloudBranches(repository.github_repository_id,defaultBranch,ref))}catch(e){setError(e instanceof Error?e.message:"Could not compare branches.")}finally{setLoading(false)}}
  useEffect(()=>{if(section==="changes")void compare()},[section,ref,repository.github_repository_id]);
+ function selectCommitByOrdinal(oneBasedIndex:number){const selected=commits[oneBasedIndex-1];if(!selected)return false;setCommit(selected);setSection("history");return true;}
  const latest=commits[0];
  return <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden">
   <OperationActivityBar />
@@ -59,6 +60,7 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository}:{reposi
     branch={ref}
     onNavigate={setSection}
     onOpenFile={(path)=>void openFile(path)}
+    onSelectCommit={selectCommitByOrdinal}
    />
   </div>
   <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[10px] text-ink-muted"><span>Cloud workspace · Commits require explicit review and approval</span><span>Browsing: {ref}</span></footer>
