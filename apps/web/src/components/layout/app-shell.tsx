@@ -52,6 +52,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [aiModel, setAIModel] = useState("openrouter/free");
   const [aiApiKey, setAIApiKey] = useState("");
   const [aiConfigured, setAIConfigured] = useState(false);
+  const [aiHasApiKey, setAIHasApiKey] = useState(false);
   const [aiSettingsLoading, setAISettingsLoading] = useState(false);
   const [aiSettingsMessage, setAISettingsMessage] = useState<string | null>(null);
   const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
@@ -70,6 +71,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
       if (settings.provider) setAIProvider(settings.provider);
       if (settings.model) setAIModel(settings.model);
       setAIConfigured(settings.configured);
+      setAIHasApiKey(Boolean(settings.hasApiKey));
     } catch (error) {
       setAISettingsMessage(error instanceof Error ? error.message : "Could not load AI settings.");
     } finally {
@@ -88,6 +90,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
         ...(aiProvider === "openrouter" ? { apiKey: aiApiKey.trim() } : {})
       });
       setAIConfigured(settings.configured);
+      setAIHasApiKey(aiProvider === "openrouter");
       setAIApiKey("");
       setAISettingsMessage("Provider configuration saved in the local agent's memory.");
     } catch (error) {
@@ -103,6 +106,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
     try {
       await clearAIProviderSettings(agentToken);
       setAIConfigured(false);
+      setAIHasApiKey(false);
       setAIApiKey("");
       setAISettingsMessage("Custom AI provider configuration cleared.");
     } catch (error) {
@@ -395,7 +399,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
                 <Badge tone={aiConfigured ? "success" : "neutral"}>{aiConfigured ? "Provider configured" : "Not configured"}</Badge>
                 <div className="flex gap-2">
                   {aiConfigured ? <Button variant="secondary" size="sm" onClick={() => void handleClearAISettings()} disabled={aiSettingsLoading}>Clear</Button> : null}
-                  <Button size="sm" onClick={() => void handleSaveAISettings()} loading={aiSettingsLoading} disabled={!agentToken || !aiModel.trim() || (aiProvider === "openrouter" && !aiApiKey.trim())}>Save provider</Button>
+                  <Button size="sm" onClick={() => void handleSaveAISettings()} loading={aiSettingsLoading} disabled={!agentToken || !aiModel.trim() || (aiProvider === "openrouter" && !aiApiKey.trim() && !aiHasApiKey)}>Save provider</Button>
                 </div>
               </div>
               {aiSettingsMessage ? <p role="status" className="text-xs text-ink-secondary">{aiSettingsMessage}</p> : null}
