@@ -286,6 +286,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
 
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
           <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col p-4 sm:p-6 lg:p-8">
+            <OperationActivityBar />
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">Git workspace</p>
