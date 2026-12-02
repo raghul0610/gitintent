@@ -1,17 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../features/auth/supabase";
+import type { CloudOperationEvent } from "@gitintent/shared-contracts";
 import { useAuth } from "../../features/auth/auth-provider";
 
-type OperationStatus = "queued" | "preparing" | "awaiting_approval" | "running" | "verifying" | "completed" | "failed" | "rejected";
-interface OperationEvent {
-  id: string;
-  run_id: string;
-  sequence: number;
-  status: OperationStatus;
-  step: string;
-  message: string;
-  created_at: string;
-}
+type OperationStatus = CloudOperationEvent["status"];
 
 const activeStatuses = new Set<OperationStatus>(["queued", "preparing", "awaiting_approval", "running", "verifying"]);
 
@@ -21,7 +13,7 @@ function statusLabel(status: OperationStatus) {
 
 export function OperationActivityBar() {
   const { user } = useAuth();
-  const [events, setEvents] = useState<OperationEvent[]>([]);
+  const [events, setEvents] = useState<CloudOperationEvent[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,7 +32,7 @@ export function OperationActivityBar() {
       .then(({ data, error }) => {
         if (!mounted) return;
         if (error) setLoadError(error.message);
-        else setEvents((data ?? []) as OperationEvent[]);
+        else setEvents((data ?? []) as CloudOperationEvent[]);
       });
 
     const channel = client
