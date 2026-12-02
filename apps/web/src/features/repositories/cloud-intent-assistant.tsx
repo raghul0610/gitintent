@@ -21,6 +21,7 @@ export function CloudIntentAssistant({
   const [model, setModel] = useState("gpt-4o-mini");
   const defaultModels: Record<string, string> = { openai: "gpt-4o-mini", openrouter: "openai/gpt-4o-mini", anthropic: "claude-3-5-sonnet-latest", google: "gemini-2.5-flash", groq: "llama-3.3-70b-versatile", together: "meta-llama/Llama-3.3-70B-Instruct-Turbo", mistral: "mistral-small-latest", deepseek: "deepseek-chat" };
   const [savedCredential, setSavedCredential] = useState<ProviderCredentialStatus | null>(null);
+  const [encryptionConfigured, setEncryptionConfigured] = useState(false);
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [credentialMessage, setCredentialMessage] = useState<string | null>(null);
   const historyKey = `gitintent:assistant-history:${repositoryId}`;
@@ -35,8 +36,10 @@ export function CloudIntentAssistant({
 
   useEffect(() => {
     let active = true;
-    void getProviderCredentialStatus().then(({ credential }) => {
-      if (!active || !credential) return;
+    void getProviderCredentialStatus().then(({ credential, encryptionConfigured: ready }) => {
+      if (!active) return;
+      setEncryptionConfigured(ready);
+      if (!credential) return;
       setSavedCredential(credential);
       setProvider(credential.provider);
       setModel(credential.model && credential.model !== credential.provider ? credential.model : (defaultModels[credential.provider] ?? ""));
@@ -151,11 +154,11 @@ export function CloudIntentAssistant({
       <input id="cloud-openrouter-model" aria-label="Model ID" value={model} onChange={event => setModel(event.target.value)} placeholder={provider === "openai" ? "gpt-4o-mini" : provider === "google" ? "gemini-2.5-flash" : provider === "anthropic" ? "claude-sonnet-4-5" : "provider-specific model ID"} maxLength={160} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
       <p className="mt-2 text-xs leading-5 text-ink-muted">Your API key is encrypted before it is stored. The browser never receives the saved key again; the server decrypts it only when making an assistant request.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void saveKey()} disabled={!providerApiKey.trim() || credentialBusy || !model.trim()} className="rounded-lg bg-success px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{credentialBusy ? "Saving…" : "Save API key"}</button>
+        <button type="button" onClick={() => void saveKey()} disabled={!providerApiKey.trim() || credentialBusy || !model.trim() || !encryptionConfigured} className="rounded-lg bg-success px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{credentialBusy ? "Saving…" : "Save API key"}</button>
         <button type="button" onClick={() => setProviderApiKey("")} disabled={!providerApiKey} className="rounded-lg border border-line px-3 py-2 text-sm text-ink-secondary disabled:opacity-40">Clear input</button>
         {savedCredential?.provider === provider ? <button type="button" onClick={() => void removeSavedKey()} disabled={credentialBusy} className="px-2 py-2 text-sm font-medium text-danger disabled:opacity-40">Delete saved key</button> : null}
       </div>
-      {credentialMessage ? <p role="status" className="mt-2 text-xs text-ink-secondary">{credentialMessage}</p> : null}
+      {!encryptionConfigured ? <p role="status" className="mt-2 text-xs text-warning">Credential encryption is not configured on the server. Saving is disabled until the Supabase Edge Function secret is set and the function is deployed.</p> : null}{credentialMessage ? <p role="status" className="mt-2 text-xs text-ink-secondary">{credentialMessage}</p> : null}
       </div>
     </section> : null}
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3" aria-live="polite">
