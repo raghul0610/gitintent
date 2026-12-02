@@ -140,10 +140,11 @@ async function loadProviderCredential(a:any,uid:string,provider:string){
  if(!data)return null;
  return {provider:data.provider,model:data.model,apiKey:await decryptProviderCredential(uid,data.provider,data.ciphertext,data.iv)};
 }
+function credentialKeyBytesSafe(){try{return credentialKeyBytes().length===32}catch{return false}}
 async function providerCredentialStatus(a:any,uid:string){
  const {data,error}=await a.from("user_provider_credentials").select("provider,model,updated_at").eq("user_id",uid).maybeSingle();
  if(error)throw Error("Could not load provider credential status.");
- return {credential:data?{provider:data.provider,model:data.model,updatedAt:data.updated_at}:null};
+ return {credential:data?{provider:data.provider,model:data.model,updatedAt:data.updated_at}:null,encryptionConfigured:credentialKeyBytesSafe()};
 }
 async function saveProviderCredential(a:any,uid:string,body:any){
  const provider=typeof body.provider==="string"?body.provider.trim():"",model=typeof body.model==="string"?body.model.trim():"",apiKey=typeof body.provider_api_key==="string"?body.provider_api_key.trim():"";
