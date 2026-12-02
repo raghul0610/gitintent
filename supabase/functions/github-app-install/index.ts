@@ -226,7 +226,18 @@ async function createCloudOperationPlan(a:any,uid:string,body:any){
  await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval","Plan ready","Review the proposed file changes and approve the commit.");
  return {plan:{id:data.id,summary:data.summary,branch:data.target_branch,baseCommitSha:data.base_commit_sha,status:data.status,expiresAt:data.expires_at,files:(data.files??[]).map((file:any)=>({path:file.path,expectedSha:file.expected_sha,content:file.content}))},runId:run.data.id};
 }
-async function approveCloudOperation(a:any,uid:string,body:any){
+
+async function rejectCloudOperation(a:any,uid:string,body:any){
+ const planId=typeof body.plan_id==="string"?body.plan_id:"";
+ if(!/^[0-9a-f-]{36}$/i.test(planId))throw Error("Invalid operation plan.");
+ const {data:plan}=await a.from("cloud_operation_plans").select("id,run_id,status").eq("id",planId).eq("user_id",uid).maybeSingle();
+ if(!plan||plan.status!=="awaiting_approval")throw Error("This plan is no longer awaiting approval.");
+ const {data,error}=await a.from("cloud_operation_plans").update({status:"rejected",updated_at:new Date().toISOString()}).eq("id",planId).eq("user_id",uid).eq("status","awaiting_approval").select("id").maybeSingle();
+ if(error||!data)throw Error("The plan could not be rejected because its state changed.");
+ if(plan.run_id){await a.from("cloud_operation_runs").update({status:"rejected",updated_at:new Date().toISOString()}).eq("id",plan.run_id);await writeOperationEvent(a,uid,plan.run_id,2,"rejected","Plan rejected","The proposed commit was rejected. No repository changes were made.");}
+ return {success:true,status:"rejected"};
+}
+\nasync function approveCloudOperation(a:any,uid:string,body:any){
  const planId=typeof body.plan_id==="string"?body.plan_id:"";
  if(!/^[0-9a-f-]{36}$/i.test(planId))throw Error("Invalid operation plan.");
  const {data:plan,error}=await a.from("cloud_operation_plans").select("*").eq("id",planId).eq("user_id",uid).maybeSingle();
@@ -270,6 +281,7 @@ if(req.method==="GET"&&action.startsWith("workspace-"))return json(await workspa
 if(req.method==="POST"&&action==="assistant-intent"){const body=await req.json().catch(()=>({}));const result=await assistantIntent(a,u.id,body);return json(result,200,o);}
 if(req.method==="POST"&&action==="cloud-operation-plan"){const body=await req.json().catch(()=>({}));return json(await createCloudOperationPlan(a,u.id,body),201,o);}
 if(req.method==="POST"&&action==="cloud-operation-approve"){const body=await req.json().catch(()=>({}));return json(await approveCloudOperation(a,u.id,body),200,o);}
+if(req.method==="POST"&&action==="cloud-operation-reject"){const body=await req.json().catch(()=>({}));return json(await rejectCloudOperation(a,u.id,body),200,o);}
 return json({error:"Unsupported action."},404,o);
 }catch(error){const message=error instanceof Error?error.message:"Unexpected server error.";return json({error:message},400,o)}
 });
