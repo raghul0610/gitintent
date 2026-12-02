@@ -124,7 +124,7 @@ async function assistantIntent(a:any,uid:string,body:any){
   gh(api+"/git/trees/"+treeSha+"?recursive=1",accessToken),
   gh(api+"/commits?sha="+encodeURIComponent(ref)+"&per_page=8",accessToken)
  ]);
- const paths=(tree.tree??[]).filter((item:any)=>item.type==="blob").slice(0,1500).map((item:any)=>String(item.path));
+ const paths=(tree.tree??[]).filter((item:any)=>item.type==="blob").slice(0,500).map((item:any)=>String(item.path));
  const context={repository:repository.full_name,branch:ref,defaultBranch:repository.default_branch??"main",fileCount:paths.length,recentCommits:(commitList??[]).slice(0,8).map((item:any)=>({message:String(item.commit?.message??"").slice(0,180),author:String(item.commit?.author?.name??"Unknown").slice(0,80),authoredAt:item.commit?.author?.date??null,sha:String(item.sha??"").slice(0,12)}))};
  let intent:any=assistantFallback(request,paths,repository.full_name,ref);
  const key=Deno.env.get("GITINTENT_OPENROUTER_API_KEY")??"",model=Deno.env.get("GITINTENT_OPENROUTER_MODEL")??"";
@@ -154,7 +154,14 @@ async function assistantIntent(a:any,uid:string,body:any){
 }
 
 if(req.method==="POST"&&action==="assistant-intent"){
- const body=await req.json().catch(()=>({}));
+ if(!(req.headers.get("Content-Type")??"").toLowerCase().includes("application/json"))return json({error:"Send a JSON request body."},415,o);
+ const declaredSize=Number(req.headers.get("Content-Length")??0);
+ if(declaredSize>16384)return json({error:"Assistant request body is too large."},413,o);
+ const raw=await req.text();
+ if(new TextEncoder().encode(raw).length>16384)return json({error:"Assistant request body is too large."},413,o);
+ let body:any;
+ try{body=JSON.parse(raw)}catch{return json({error:"Request body must be valid JSON."},400,o)}
+ if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"Request body must be a JSON object."},400,o);
  return json(await assistantIntent(a,u.id,body),200,o);
 }
 if(req.method==="GET"&&action.startsWith("workspace-"))return json(await workspaceRequest(action,a,u.id,url),200,o);
