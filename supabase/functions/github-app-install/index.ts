@@ -237,7 +237,7 @@ async function rejectCloudOperation(a:any,uid:string,body:any){
  if(plan.run_id){await a.from("cloud_operation_runs").update({status:"rejected",updated_at:new Date().toISOString()}).eq("id",plan.run_id);await writeOperationEvent(a,uid,plan.run_id,2,"rejected","Plan rejected","The proposed commit was rejected. No repository changes were made.");}
  return {success:true,status:"rejected"};
 }
-\nasync function approveCloudOperation(a:any,uid:string,body:any){
+async function approveCloudOperation(a:any,uid:string,body:any){
  const planId=typeof body.plan_id==="string"?body.plan_id:"";
  if(!/^[0-9a-f-]{36}$/i.test(planId))throw Error("Invalid operation plan.");
  const {data:plan,error}=await a.from("cloud_operation_plans").select("*").eq("id",planId).eq("user_id",uid).maybeSingle();
