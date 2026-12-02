@@ -271,3 +271,12 @@ export async function executeRepositoryOperation(path: string, planId: unknown, 
     executingRepositories.delete(current.path);
   }
 }
+
+
+export function rejectRepositoryOperationPlan(planId: unknown): void {
+  if (typeof planId !== "string" || !/^[0-9a-f-]{36}$/i.test(planId)) {
+    throw new GitIntegrationError("INVALID_PLAN_ID", "A valid operation plan is required.", 400);
+  }
+  // Deleting the server-side plan makes a rejected proposal permanently non-executable.
+  pendingPlans.delete(planId);
+}
