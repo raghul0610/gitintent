@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Surface } from "../../components/ui";
 import { getCloudFile } from "./github-cloud-workspace";
-import { approveCloudOperation, createCloudOperationPlan, rejectCloudOperation, type CloudOperationPlan } from "./cloud-operations";
+import { approveCloudOperation, createCloudOperationPlan, generateCloudFileEdit, rejectCloudOperation, type CloudOperationPlan } from "./cloud-operations";
 
 export function CloudOperationComposer({ repository, branch, onCompleted }: {
   repository: ConnectedRepository; branch: string; onCompleted: () => void;
@@ -10,7 +10,7 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
   const [path, setPath] = useState("");
   const [summary, setSummary] = useState("");
   const [commitMessage, setCommitMessage] = useState("");
-  const [content, setContent] = useState("");
+  const [content, setContent] = useState("");\n  const [editRequest, setEditRequest] = useState("");\n  const [provider, setProvider] = useState("openai");\n  const [apiKey, setApiKey] = useState("");\n  const [model, setModel] = useState("gpt-4o-mini");
   const [original, setOriginal] = useState("");
   const [expectedSha, setExpectedSha] = useState<string | null>(null);
   const [plan, setPlan] = useState<CloudOperationPlan | null>(null);
@@ -30,7 +30,7 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
       setError(reason instanceof Error ? reason.message : "Could not load the file.");
     } finally { setBusy(false); }
   }
-  async function prepare() {
+  async function generate() {\n    if (!path.trim() || !editRequest.trim() || !apiKey.trim() || !model.trim()) return;\n    setBusy(true); setError(null); setNotice(null); setPlan(null);\n    try {\n      const result = await generateCloudFileEdit({ repositoryId: repository.github_repository_id, branch, path: path.trim(), request: editRequest.trim(), provider, apiKey, model });\n      setOriginal(result.proposal.original); setContent(result.proposal.content); setExpectedSha(result.proposal.expectedSha); setSummary(result.proposal.summary);\n      if (!commitMessage.trim()) setCommitMessage("feat: " + result.proposal.summary.slice(0, 160));\n    } catch (reason) { setError(reason instanceof Error ? reason.message : "The model could not generate a file edit."); }\n    finally { setBusy(false); }\n  }\n  async function prepare() {
     if (!path.trim() || !summary.trim() || !commitMessage.trim() || content === original || expectedSha === null) return;
     setBusy(true); setError(null); setNotice(null);
     try {
@@ -65,6 +65,17 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
     <div className="mt-4 grid gap-3">
       <div><label htmlFor="cloud-edit-path" className="mb-1 block text-xs font-medium text-ink-secondary">Repository file path</label><div className="flex gap-2"><input id="cloud-edit-path" value={path} onChange={event => { setPath(event.target.value); setExpectedSha(null); }} placeholder="src/example.ts" className="min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 py-2 text-sm"/><Button size="sm" variant="secondary" disabled={busy || !path.trim()} onClick={() => void loadFile()}>Load file</Button></div></div>
       {expectedSha ? <p className="text-[11px] text-ink-muted">Loaded at blob <span className="font-mono">{expectedSha.slice(0, 7)}</span>. The server will reject the plan if this file or branch changes.</p> : null}
+      <div className="rounded-lg border border-line bg-canvas p-3">
+        <p className="text-xs font-semibold">Generate the proposed edit with your model</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <select aria-label="Edit model provider" value={provider} onChange={event => setProvider(event.target.value)} className="rounded-lg border border-line bg-surface px-2 py-2 text-xs"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="together">Together AI</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option></select>
+          <input aria-label="Edit model ID" value={model} onChange={event => setModel(event.target.value)} placeholder="Model ID" className="rounded-lg border border-line bg-surface px-2 py-2 text-xs"/>
+          <input aria-label="Model API key" type="password" autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} placeholder="Your API key (memory only)" className="rounded-lg border border-line bg-surface px-2 py-2 text-xs"/>
+        </div>
+        <textarea aria-label="Describe the code change" value={editRequest} onChange={event => setEditRequest(event.target.value)} rows={2} maxLength={3000} placeholder="Describe exactly what you want changed in this file…" className="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"/>
+        <Button size="sm" variant="secondary" block disabled={busy || !expectedSha || !editRequest.trim() || !apiKey.trim() || !model.trim()} loading={busy && !plan} onClick={() => void generate()}>Generate proposed edit</Button>
+        <p className="mt-2 text-[10px] leading-4 text-ink-muted">The key is sent to GitIntent over HTTPS for this request only. It is not stored in chat history or the operation plan. Generated code is untrusted until you review it.</p>
+      </div>
       <div><label htmlFor="cloud-edit-summary" className="mb-1 block text-xs font-medium text-ink-secondary">Change summary</label><input id="cloud-edit-summary" value={summary} onChange={event => setSummary(event.target.value)} maxLength={500} placeholder="Describe the intended change" className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm"/></div>
       <div><label htmlFor="cloud-edit-content" className="mb-1 block text-xs font-medium text-ink-secondary">Proposed complete file content</label><textarea id="cloud-edit-content" value={content} onChange={event => setContent(event.target.value)} disabled={!expectedSha} rows={12} spellCheck={false} className="w-full resize-y rounded-lg border border-line bg-canvas px-3 py-3 font-mono text-xs leading-5 disabled:opacity-50"/></div>
       <div><label htmlFor="cloud-commit-message" className="mb-1 block text-xs font-medium text-ink-secondary">Commit message</label><input id="cloud-commit-message" value={commitMessage} onChange={event => setCommitMessage(event.target.value)} maxLength={200} placeholder="feat: describe the change" className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm"/></div>
