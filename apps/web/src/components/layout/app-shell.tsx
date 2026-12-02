@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { clearAIProviderSettings, getAIProviderSettings, saveAIProviderSettings } from "../../features/repositories/local-agent-client";
 import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { RepositoryConnectDialog, RepositoryWorkspace, refreshLocalRepository } from "../../features/repositories";
@@ -7,6 +7,20 @@ import { Badge, Button, Icon, IconButton, Surface, type IconName } from "../ui";
 
 type WorkspaceSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "github";
 
+const WORKSPACE_STORAGE_KEY = "gitintent.workspace.v1";
+const AGENT_TOKEN_SESSION_KEY = "gitintent.agent-token.v1";
+type PersistedWorkspace = { repositoryPath: string | null; activeSection: WorkspaceSection; sidebarCollapsed: boolean; assistantOpen: boolean; focusedCommitHash: string | null };
+const workspaceSections: WorkspaceSection[] = ["overview", "changes", "branches", "history", "stashes", "remotes", "tags", "operations", "github"];
+function readPersistedWorkspace(): PersistedWorkspace {
+  const fallback: PersistedWorkspace = { repositoryPath: null, activeSection: "overview", sidebarCollapsed: false, assistantOpen: true, focusedCommitHash: null };
+  try {
+    const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (!raw) return fallback;
+    const value = JSON.parse(raw) as Partial<PersistedWorkspace>;
+    return { repositoryPath: typeof value.repositoryPath === "string" ? value.repositoryPath : null, activeSection: workspaceSections.includes(value.activeSection as WorkspaceSection) ? value.activeSection as WorkspaceSection : fallback.activeSection, sidebarCollapsed: typeof value.sidebarCollapsed === "boolean" ? value.sidebarCollapsed : fallback.sidebarCollapsed, assistantOpen: typeof value.assistantOpen === "boolean" ? value.assistantOpen : fallback.assistantOpen, focusedCommitHash: typeof value.focusedCommitHash === "string" ? value.focusedCommitHash : null };
+  } catch { return fallback; }
+}
+function readAgentToken(): string | null { try { return window.sessionStorage.getItem(AGENT_TOKEN_SESSION_KEY); } catch { return null; } }
 const navigation: Array<{ id: WorkspaceSection; label: string; icon: IconName; description: string }> = [
   { id: "overview", label: "Overview", icon: "folder", description: "Your repository workspace at a glance." },
   { id: "changes", label: "Changes", icon: "fileDiff", description: "Review modified, staged, and untracked files." },
@@ -35,17 +49,18 @@ interface AppShellProps {
 }
 
 export function AppShell({ initialSection = "overview" }: AppShellProps) {
-  const [activeSection, setActiveSection] = useState<WorkspaceSection>(initialSection);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>(() => initialSection !== "overview" ? initialSection : readPersistedWorkspace().activeSection);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readPersistedWorkspace().sidebarCollapsed);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [assistantOpen, setAssistantOpen] = useState(true);
+  const [assistantOpen, setAssistantOpen] = useState(() => readPersistedWorkspace().assistantOpen);
   const [repository, setRepository] = useState<RepositoryStatus | null>(null);
-  const [agentToken, setAgentToken] = useState<string | null>(null);
+  const [restoringWorkspace, setRestoringWorkspace] = useState(() => Boolean(readPersistedWorkspace().repositoryPath && readAgentToken()));
+  const [agentToken, setAgentToken] = useState<string | null>(() => readAgentToken());
   const [connectOpen, setConnectOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [intentResult, setIntentResult] = useState<InterpretedIntent | null>(null);
-  const [focusedCommitHash, setFocusedCommitHash] = useState<string | null>(null);
+  const [focusedCommitHash, setFocusedCommitHash] = useState<string | null>(() => readPersistedWorkspace().focusedCommitHash);
   const [aiSettingsOpen, setAISettingsOpen] = useState(false);
   const [aiProvider, setAIProvider] = useState<"openrouter" | "ollama">("openrouter");
   const [aiModel, setAIModel] = useState("openrouter/free");
@@ -55,6 +70,21 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
   const [aiSettingsLoading, setAISettingsLoading] = useState(false);
   const [aiSettingsMessage, setAISettingsMessage] = useState<string | null>(null);
   const activeItem = navigation.find((item) => item.id === activeSection) ?? navigation[0];
+
+  useEffect(() => {
+    const previous = readPersistedWorkspace();
+    try { window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({ repositoryPath: repository?.path ?? previous.repositoryPath, activeSection, sidebarCollapsed, assistantOpen, focusedCommitHash })); } catch { /* Storage may be unavailable; keep the current session usable. */ }
+  }, [repository?.path, activeSection, sidebarCollapsed, assistantOpen, focusedCommitHash]);
+
+  useEffect(() => {
+    const previous = readPersistedWorkspace();
+    const token = readAgentToken();
+    if (!previous.repositoryPath || !token) { setRestoringWorkspace(false); return; }
+    let active = true;
+    discoverLocalRepository(previous.repositoryPath, token).then((restored) => { if (active) { setRepository(restored); setAgentToken(token); } }).catch((error: unknown) => { if (active) { setRefreshError(error instanceof Error ? error.message : "Could not restore the previous repository connection. Reconnect the local agent."); setRepository(null); } }).finally(() => { if (active) setRestoringWorkspace(false); });
+    return () => { active = false; };
+  }, []);
+
 
   async function openAISettings() {
     if (!agentToken) {
@@ -365,6 +395,7 @@ export function AppShell({ initialSection = "overview" }: AppShellProps) {
         onConnected={(connectedRepository, token) => {
           setRepository(connectedRepository);
           setAgentToken(token);
+          try { window.sessionStorage.setItem(AGENT_TOKEN_SESSION_KEY, token); } catch { /* Session persistence is optional. */ }
           setRefreshError(null);
         }}
       />
