@@ -125,7 +125,7 @@ export function RepositoryConnectDialog({
           autoComplete="off"
           spellCheck={false}
           required
-          hint="The token stays in this browser session and is not saved to local storage."
+          hint="The token is kept in this browser tab's session storage so a page refresh can restore the connection. It is not written to persistent local storage."
         />
 
         {connectionError ? (
