@@ -2,6 +2,8 @@ import { supabase } from "../auth/supabase";
 export interface CloudTreeEntry { path:string; type:"blob"|"tree"; size?:number; sha:string }
 export interface CloudBranch { name:string; protected:boolean; commit:{sha:string;message:string;authoredAt:string|null} }
 export interface CloudCommit { sha:string; shortSha:string; message:string; author:string; authoredAt:string|null; url:string; parents:string[] }
+export interface CloudCommitFile { filename:string; status:string; additions:number; deletions:number; changes:number; patch:string|null; previousFilename?:string }
+export interface CloudCommitDetails { sha:string; total:number; additions:number; deletions:number; files:CloudCommitFile[] }
 export interface CloudFile { path:string; sha:string; size:number; content:string; encoding:string }
 export interface CloudChangedFile { filename:string; status:string; additions:number; deletions:number; changes:number; patch:string|null; previousFilename?:string }
 export interface CloudComparison { base:string; head:string; status:string; aheadBy:number; behindBy:number; files:CloudChangedFile[] }
@@ -22,6 +24,7 @@ async function request<T>(action:string,id:number,params:Record<string,string>={
 export const getCloudTree=(id:number,ref:string)=>request<{entries:CloudTreeEntry[];truncated:boolean}>("workspace-tree",id,{ref});
 export const getCloudBranches=(id:number)=>request<{branches:CloudBranch[]}>("workspace-branches",id);
 export const getCloudCommits=(id:number,ref:string)=>request<{commits:CloudCommit[]}>("workspace-commits",id,{ref});
+export const getCloudCommitDetails=(id:number,sha:string)=>request<{details:CloudCommitDetails}>("workspace-commit-details",id,{sha});
 export const getCloudFile=(id:number,ref:string,path:string)=>request<{file:CloudFile}>("workspace-file",id,{ref,path});
 export const compareCloudBranches=(id:number,base:string,head:string)=>request<CloudComparison>("workspace-compare",id,{base,head});
 export const getCloudPullRequests=(id:number)=>request<{pullRequests:CloudPullRequest[]}>("workspace-pulls",id);
