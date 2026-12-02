@@ -61,9 +61,9 @@ describe("GitIntent intent routing", () => {
     expect(mergeIntent.kind).toBe("operation-request");
     expect(mergeIntent.destination).toBe("operations");
 
-    const undoIntent = await interpretIntent("Undo last commit");
-    expect(undoIntent.kind).toBe("operation-request");
-    expect(undoIntent.destination).toBe("operations");
+    const stashIntent = await interpretIntent("Save my changes in a stash");
+    expect(stashIntent.kind).toBe("operation-request");
+    expect(stashIntent.destination).toBe("operations");
   });
 
   it("asks for clarification when a request does not map to a known capability", async () => {
