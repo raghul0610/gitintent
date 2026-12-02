@@ -28,6 +28,7 @@ interface RepositoryWorkspaceProps {
   agentToken: string;
   section: WorkspaceSection;
   githubDestination?: IntentDestination | null;
+  focusedCommitHash?: string | null;
   refreshing: boolean;
   refreshError: string | null;
   onRefresh: () => void;
@@ -252,9 +253,10 @@ function BranchesView({ path, token }: { path: string; token: string }) {
   );
 }
 
-function HistoryView({ path, token }: { path: string; token: string }) {
+function HistoryView({ path, token, focusedCommitHash }: { path: string; token: string; focusedCommitHash?: string | null }) {
   const [commits, setCommits] = useState<GitCommit[]>([]);
-  const [selectedHash, setSelectedHash] = useState<string | null>(null);
+  const [selectedHash, setSelectedHash] = useState<string | null>(focusedCommitHash ?? null);
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   const [diff, setDiff] = useState<GitDiff | null>(null);
   const [loading, setLoading] = useState(true);
   const [diffLoading, setDiffLoading] = useState(false);
@@ -308,13 +310,18 @@ function HistoryView({ path, token }: { path: string; token: string }) {
       .then((result) => {
         if (active) {
           setCommits(result);
-          setSelectedHash(result[0]?.hash ?? null);
+          setSelectedHash(focusedCommitHash && result.some((commit) => commit.hash === focusedCommitHash) ? focusedCommitHash : result[0]?.hash ?? null);
+          setSelectedFilePath(null);
         }
       })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load commit history."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [path, token]);
+  }, [path, token, focusedCommitHash]);
+
+  useEffect(() => {
+    setSelectedFilePath(null);
+  }, [selectedHash]);
 
   useEffect(() => {
     if (!selectedHash) {
@@ -324,12 +331,12 @@ function HistoryView({ path, token }: { path: string; token: string }) {
     let active = true;
     setDiffLoading(true);
     setError(null);
-    fetchRepositoryDiff(path, token, "commit", null, selectedHash)
+    fetchRepositoryDiff(path, token, "commit", selectedFilePath, selectedHash)
       .then((result) => { if (active) setDiff(result); })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load commit diff."); })
       .finally(() => { if (active) setDiffLoading(false); });
     return () => { active = false; };
-  }, [path, token, selectedHash]);
+  }, [path, token, selectedHash, selectedFilePath]);
 
   return (
     <div className="grid min-w-0 gap-4 2xl:grid-cols-[minmax(19rem,0.9fr)_minmax(0,1.1fr)]">
@@ -436,6 +443,27 @@ function HistoryView({ path, token }: { path: string; token: string }) {
               <p className="mt-2 text-xs text-ink-secondary">{selectedCommit.author} · {new Date(selectedCommit.authoredAt).toLocaleString()}</p>
               {selectedCommit.parents.length ? <p className="mt-2 text-[10px] text-ink-muted">Parent(s): {selectedCommit.parents.map((parent) => parent.slice(0, 7)).join(", ")}</p> : null}
             </div>
+            {diff?.patch ? (
+              <div className="mb-3 rounded-lg border border-line p-3">
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Files changed in this commit</p>
+                <div className="space-y-1">
+                  {[...new Set(diff.patch.split("\n").filter((line) => line.startsWith("+++ b/")).map((line) => line.slice(6).replace(/^"|"$/g, "")))].map((filePath) => (
+                    <button
+                      key={filePath}
+                      type="button"
+                      aria-pressed={selectedFilePath === filePath}
+                      onClick={() => setSelectedFilePath(filePath)}
+                      className={"block w-full truncate rounded px-2 py-1.5 text-left font-mono text-[11px] " + (selectedFilePath === filePath ? "bg-accent/10 text-accent" : "text-ink-secondary hover:bg-surface-hover")}
+                    >
+                      {filePath}
+                    </button>
+                  ))}
+                </div>
+                {selectedFilePath ? (
+                  <button type="button" className="mt-2 text-[10px] text-accent hover:underline" onClick={() => setSelectedFilePath(null)}>Show entire commit</button>
+                ) : null}
+              </div>
+            ) : null}
             <DiffViewer
               diff={diff}
               loading={diffLoading}
@@ -622,6 +650,7 @@ export function RepositoryWorkspace({
   agentToken,
   section,
   githubDestination = null,
+  focusedCommitHash = null,
   refreshing,
   refreshError,
   onRefresh
@@ -646,7 +675,7 @@ export function RepositoryWorkspace({
     return <ChangesView repository={repository} token={agentToken} refreshing={refreshing} refreshError={refreshError} onRefresh={onRefresh} />;
   }
   if (section === "branches") return <BranchesView path={repository.path} token={agentToken} />;
-  if (section === "history") return <HistoryView path={repository.path} token={agentToken} />;
+  if (section === "history") return <HistoryView path={repository.path} token={agentToken} focusedCommitHash={focusedCommitHash} />;
   if (section === "stashes") return <StashesView path={repository.path} token={agentToken} />;
   if (section === "remotes") return <RemotesView path={repository.path} token={agentToken} />;
   if (section === "tags") return <TagsView path={repository.path} token={agentToken} />;
