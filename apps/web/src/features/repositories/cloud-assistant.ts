@@ -41,7 +41,7 @@ async function invokeAssistantFunction<T>(action: string, method: "GET" | "POST"
   return payload;
 }
 
-export function getProviderCredentialStatus(): Promise<{ credential: ProviderCredentialStatus | null }> {
+export function getProviderCredentialStatus(): Promise<{ credential: ProviderCredentialStatus | null; encryptionConfigured: boolean }> {
   return invokeAssistantFunction("provider-credential-status");
 }
 
