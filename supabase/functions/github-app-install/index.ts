@@ -91,7 +91,7 @@ type AssistantDestination="overview"|"files"|"branches"|"history"|"changes"|"pul
 const assistantDestinations:AssistantDestination[]=["overview","files","branches","history","changes","pull-requests","general"];
 function assistantFallback(request:string,paths:string[],repository:string,ref:string){
  const text=request.toLowerCase();
- const operation=/\b(create|delete|remove|switch|checkout|stage|unstage|commit|stash|apply|pop|drop|merge|rebase|reset|revert|push|pull|fetch|publish|edit|change|modify|update|implement|fix|refactor)\b/.test(text);
+ const operation=/\b(create|make|write|edit|modify|update|implement|fix|refactor|delete|remove|stage|unstage|stash|apply|pop|drop|merge|rebase|reset|revert|push|publish)\b/.test(text)||(/\bcommit\b/.test(text)&&/\b(create|make|write|commit)\s+(a\s+)?(new\s+)?commit\b|\bcommit\s+(this|these|the changes|my changes)\b/.test(text));
  const scores:Array<{destination:AssistantDestination;terms:string[]}>=[
   {destination:"pull-requests",terms:["pull request","pull requests","pr ","review","merge request"]},
   {destination:"branches",terms:["branch","branches","checkout","switch branch"]},
