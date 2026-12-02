@@ -9,7 +9,7 @@ export interface CloudAssistantIntent {
   clarificationQuestion: string | null;
   relevantPaths: string[];
   proposal: { summary: string; steps: string[]; executable: false } | null;
-  provider: "openrouter" | "rules";
+  provider: string;
 }
 export interface CloudAssistantContext {
   repository: string;
@@ -20,7 +20,7 @@ export interface CloudAssistantContext {
 }
 export interface CloudAssistantResponse { intent: CloudAssistantIntent; context: CloudAssistantContext }
 
-export async function askCloudAssistant(repositoryId: number, ref: string, request: string, apiKey: string, model: string): Promise<CloudAssistantResponse> {
+export async function askCloudAssistant(repositoryId: number, ref: string, request: string, provider: string, apiKey: string, model: string): Promise<CloudAssistantResponse> {
   if (!supabase) throw new Error("Supabase is not configured.");
   const { data: { session }, error } = await supabase.auth.getSession();
   if (error || !session?.access_token) throw new Error("Your GitIntent session has expired. Sign in again.");
@@ -32,7 +32,7 @@ export async function askCloudAssistant(repositoryId: number, ref: string, reque
   const response = await fetch(url, {
     method: "POST",
     headers: { Authorization: "Bearer " + session.access_token, apikey: key, "Content-Type": "application/json" },
-    body: JSON.stringify({ repository_id: repositoryId, ref, request, openrouter_api_key: apiKey.trim(), model: model.trim() })
+    body: JSON.stringify({ repository_id: repositoryId, ref, request, provider, provider_api_key: apiKey.trim(), model: model.trim() })
   });
   const payload = await response.json().catch(() => ({})) as { error?: string } & CloudAssistantResponse;
   if (!response.ok) throw new Error(payload.error ?? `Assistant request failed (${response.status}).`);
