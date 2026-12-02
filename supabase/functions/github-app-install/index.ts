@@ -190,7 +190,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksLatest=/\b(latest|newest|most recent|last)\b/.test(normalized)&&/\b(commit|commits|change|history)\b/.test(normalized);
  const asksRecent=/\b(recent|latest)\b/.test(normalized)&&/\b(commit|commits|history|log)\b/.test(normalized);
  let evidenceCommit:any=null;
- const asksBranches=/\\b(branch|branches)\\b/.test(normalized)&&/\\b(what|which|list|show|all|every|available)\\b/.test(normalized);
+ const asksBranches=/\\b(branch|branches|braches)\\b/.test(normalized)&&/\\b(what|which|list|show|all|every|available)\\b/.test(normalized);
  if(asksBranches){
   const listed:any[]=[];
   for(let page=1;page<=10;page++){
