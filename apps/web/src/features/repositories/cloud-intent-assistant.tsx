@@ -10,7 +10,7 @@ export function CloudIntentAssistant({
   repositoryId: number;
   repositoryName: string;
   branch: string;
-  onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests") => void;
+  onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "operations") => void;
   onOpenFile: (path: string) => void;
 }) {
   const [input, setInput] = useState("");
@@ -56,7 +56,7 @@ export function CloudIntentAssistant({
     }
   }
 
-  return <aside aria-label="Intent assistant" className="flex min-h-[34rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 2xl:sticky 2xl:top-4 2xl:h-[calc(100vh-10rem)]">
+  return <aside aria-label="Intent assistant" className="flex h-[min(76dvh,54rem)] min-h-[32rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
       <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Intent assistant</h2></div>
       <Badge tone="neutral">Repository-aware</Badge>
@@ -71,10 +71,10 @@ export function CloudIntentAssistant({
       <input id="cloud-provider-key" aria-label="Provider API key" type="password" autoComplete="off" value={providerApiKey} onChange={event => setProviderApiKey(event.target.value)} placeholder="Paste your provider API key" maxLength={512} className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
       <label htmlFor="cloud-openrouter-model" className="mb-1 mt-2 block text-[11px] text-ink-secondary">Model ID</label>
       <input id="cloud-openrouter-model" aria-label="Model ID" value={model} onChange={event => setModel(event.target.value)} placeholder={provider === "openai" ? "gpt-4o-mini" : provider === "google" ? "gemini-2.5-flash" : provider === "anthropic" ? "claude-sonnet-4-5" : "provider-specific model ID"} maxLength={160} className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
-      <p className="mt-2 text-[10px] leading-4 text-ink-muted">Bring your own provider key and choose a model supported by that provider. The key stays in this page's memory and is sent only to GitIntent over HTTPS for each request. It is not saved to your account or browser storage.</p>
+      <p className="mt-2 text-[10px] leading-4 text-ink-muted">Bring your own provider key and choose a supported model. This key is currently held in this page only and is not saved to your account. Do not close or refresh this page until account-level encrypted credential storage is enabled.</p>
       <button type="button" onClick={() => setProviderApiKey("")} disabled={!providerApiKey} className="mt-2 text-xs font-medium text-accent hover:underline disabled:opacity-40">Clear API key</button>
     </section>
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" aria-live="polite">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3" aria-live="polite">
       {messages.map(message => <div key={message.id} className={message.role === "user" ? "ml-5 self-end rounded-xl rounded-br-sm bg-accent px-4 py-3 text-base text-white" : "mr-1 self-start rounded-xl rounded-bl-sm border border-line bg-canvas px-4 py-3 text-base text-ink"}>
         <p className="whitespace-pre-wrap leading-5">{message.text}</p>
         {message.context ? <div className="mt-3 rounded-lg border border-line bg-surface p-2.5 text-[10px] text-ink-muted">
@@ -84,7 +84,7 @@ export function CloudIntentAssistant({
         </div> : null}
         {message.intent ? <>
           {message.intent.relevantPaths.length ? <div className="mt-3 border-t border-line pt-2"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Relevant files</p><div className="flex flex-wrap gap-1.5">{message.intent.relevantPaths.map(path => <button key={path} onClick={() => onOpenFile(path)} className="max-w-full truncate rounded-md border border-line px-2 py-1 font-mono text-[10px] text-accent hover:bg-accent/5">{path}</button>)}</div></div> : null}
-          {message.intent.proposal ? <div className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Proposed plan</span><Badge tone="warning">Not executable</Badge></div><p className="mt-2 text-xs">{message.intent.proposal.summary}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-4 text-ink-secondary">{message.intent.proposal.steps.map((step,index)=><li key={index}>{step}</li>)}</ol><p className="mt-2 text-[10px] text-ink-muted">This phase does not execute changes. No files or Git references were modified.</p></div> : null}
+          {message.intent.proposal ? <div className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Proposed plan</span><Badge tone="warning">Not executable</Badge></div><p className="mt-2 text-xs">{message.intent.proposal.summary}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-4 text-ink-secondary">{message.intent.proposal.steps.map((step,index)=><li key={index}>{step}</li>)}</ol><p className="mt-2 text-[10px] text-ink-muted">No repository changes have been made. Approving this plan only moves you to the review workspace; the actual operation still requires a separate explicit approval.</p><Button className="mt-3 w-full" size="sm" onClick={() => onNavigate("operations")}>Approve plan &amp; review operation</Button></div> : null}
           <p className="mt-2 text-[10px] text-ink-muted">Confidence {Math.round(message.intent.confidence * 100)}% · {message.intent.provider}</p>
         </> : null}
       </div>)}
