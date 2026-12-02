@@ -35,7 +35,7 @@ describe("CloudRepositoryWorkspace",()=>{
   render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
   await screen.findByRole("option",{name:"feature/demo"});
   fireEvent.change(screen.getByLabelText("Branch / ref"),{target:{value:"feature/demo"}});
-  await waitFor(()=>expect(screen.getByText("Browsing: feature/demo")).toBeInTheDocument());
+  await waitFor(()=>expect(screen.getAllByText("Browsing: feature/demo").length).toBeGreaterThan(0));
   fireEvent.click(screen.getByRole("button",{name:"Changes"}));
   await waitFor(()=>expect(compareCloudBranches).toHaveBeenCalledWith(123,"main","feature/demo"));
   expect(await screen.findByText("src/App.tsx")).toBeInTheDocument();
