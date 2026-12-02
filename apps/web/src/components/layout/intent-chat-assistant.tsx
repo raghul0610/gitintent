@@ -9,6 +9,7 @@ interface IntentChatAssistantProps {
   token: string | null;
   onRefresh: () => void;
   onIntent: (intent: InterpretedIntent) => void;
+  onFocusCommit: (hash: string) => void;
 }
 
 type ChatMessage =
@@ -52,7 +53,7 @@ function resolveOperation(text: string): GitOperation | null {
   return null;
 }
 
-export function IntentChatAssistant({ repository, token, onRefresh, onIntent }: IntentChatAssistantProps) {
+export function IntentChatAssistant({ repository, token, onRefresh, onIntent, onFocusCommit }: IntentChatAssistantProps) {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([
     { id: "welcome", role: "assistant", text: "Tell me what you want to accomplish. I’ll interpret your request, inspect the available repository context, and prepare a reviewable plan when the operation is supported. Nothing changes without your approval." }
@@ -100,6 +101,7 @@ export function IntentChatAssistant({ repository, token, onRefresh, onIntent }: 
       }
       if (intent.kind === "information" && repository && intent.capability === "recent-commits") {
         const commits = await fetchRepositoryCommits(repository.path, token, 10);
+        if (commits[0]) onFocusCommit(commits[0].hash);
         append({
           id: crypto.randomUUID(), role: "assistant",
           text: commits.length ? `I found ${commits.length} recent commits. I’ve opened the commit history workspace.` : "This repository does not have any commits yet.",
