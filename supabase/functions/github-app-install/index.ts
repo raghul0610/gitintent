@@ -28,7 +28,7 @@ if(req.method==="POST"&&action==="connect"){const b=await req.json().catch(()=>(
 
 async function connectedRepository(a:any,uid:string,repositoryId:number){
  if(!Number.isSafeInteger(repositoryId)||repositoryId<=0)throw Error("Invalid repository ID.");
- const {data,error}=await a.from("connected_repositories").select("github_repository_id,github_installation_id,full_name,user_id").eq("user_id",uid).eq("github_repository_id",repositoryId).maybeSingle();
+ const {data,error}=await a.from("connected_repositories").select("id,github_repository_id,github_installation_id,full_name,user_id").eq("user_id",uid).eq("github_repository_id",repositoryId).maybeSingle();
  if(error||!data||!data.github_installation_id)throw Error("Repository is not connected to this GitIntent account.");
  await owned(a,uid,Number(data.github_installation_id));
  if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(data.full_name))throw Error("Invalid connected repository identity.");
@@ -218,7 +218,7 @@ async function createCloudOperationPlan(a:any,uid:string,body:any){
   total+=content.length;
   files.push({path,content,expected_sha:expectedSha});
  }
- const {data,error}=await a.from("cloud_operation_plans").insert({user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,repository_full_name:repository.full_name,target_branch:branch,base_commit_sha:baseSha,operation_type:"commit-files",summary,commit_message:message,files,status:"awaiting_approval",expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,summary,target_branch,base_commit_sha,status,expires_at,files").single();
+ const {data,error}=await a.from("cloud_operation_plans").insert({user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,github_repository_id:repository.github_repository_id,repository_full_name:repository.full_name,target_branch:branch,base_commit_sha:baseSha,operation_type:"commit-files",summary,commit_message:message,files,status:"awaiting_approval",expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,summary,target_branch,base_commit_sha,status,expires_at,files").single();
  if(error||!data)throw Error("Could not persist the operation plan.");
  const run=await a.from("cloud_operation_runs").insert({user_id:uid,repository_id:repository.id,operation_type:"commit-files",summary,status:"awaiting_approval"}).select("id").single();
  if(run.error||!run.data)throw Error("Could not create operation activity record.");
@@ -236,7 +236,7 @@ async function approveCloudOperation(a:any,uid:string,body:any){
  const run=plan.run_id?{id:plan.run_id}:null;
  const {data:claimed,error:claimError}=await a.from("cloud_operation_plans").update({status:"executing",approved_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId).eq("user_id",uid).eq("status","awaiting_approval").gt("expires_at",new Date().toISOString()).select("*").maybeSingle();
  if(claimError||!claimed)throw Error("This plan was already approved, rejected, or expired.");
- const repository=await connectedRepository(a,uid,Number(plan.repository_id)),accessToken=await workspaceToken(Number(repository.github_installation_id),Number(repository.github_repository_id)),api=repoApiPath(repository.full_name);
+ const repository=await connectedRepository(a,uid,Number(plan.github_repository_id)),accessToken=await workspaceToken(Number(repository.github_installation_id),Number(repository.github_repository_id)),api=repoApiPath(repository.full_name);
  try{
   if(repository.full_name!==plan.repository_full_name||Number(repository.github_installation_id)!==Number(plan.installation_id))throw Error("Repository authorization changed. Plan is stale.");
   const ref=await gh(api+"/git/ref/heads/"+encodeURIComponent(plan.target_branch),accessToken);
