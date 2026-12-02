@@ -18,9 +18,11 @@ export interface CloudAssistantContext {
   fileCount: number;
   recentCommits: Array<{ message: string; author: string; authoredAt: string | null; sha: string }>;
 }
+export interface CloudAssistantMessage { role: "user" | "assistant"; content: string }
 export interface CloudAssistantResponse { answer?: string; intent: CloudAssistantIntent; context: CloudAssistantContext }
+export interface ProviderCredentialStatus { provider: string; model: string; updatedAt: string }
 
-export async function askCloudAssistant(repositoryId: number, ref: string, request: string, provider: string, apiKey: string, model: string): Promise<CloudAssistantResponse> {
+async function invokeAssistantFunction<T>(action: string, method: "GET" | "POST" = "GET", body?: unknown): Promise<T> {
   if (!supabase) throw new Error("Supabase is not configured.");
   const { data: { session }, error } = await supabase.auth.getSession();
   if (error || !session?.access_token) throw new Error("Your GitIntent session has expired. Sign in again.");
@@ -28,13 +30,45 @@ export async function askCloudAssistant(repositoryId: number, ref: string, reque
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
   if (!baseUrl || !key) throw new Error("Supabase environment configuration is missing.");
   const url = new URL(baseUrl + "/functions/v1/github-app-install");
-  url.searchParams.set("action", "assistant-intent");
+  url.searchParams.set("action", action);
   const response = await fetch(url, {
-    method: "POST",
+    method,
     headers: { Authorization: "Bearer " + session.access_token, apikey: key, "Content-Type": "application/json" },
-    body: JSON.stringify({ repository_id: repositoryId, ref, request, provider, provider_api_key: apiKey.trim(), model: model.trim() })
+    ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {})
   });
-  const payload = await response.json().catch(() => ({})) as { error?: string } & CloudAssistantResponse;
-  if (!response.ok) throw new Error(payload.error ?? `Assistant request failed (${response.status}).`);
+  const payload = await response.json().catch(() => ({})) as { error?: string } & T;
+  if (!response.ok) throw new Error(payload.error ?? `Request failed (${response.status}).`);
   return payload;
+}
+
+export function getProviderCredentialStatus(): Promise<{ credential: ProviderCredentialStatus | null }> {
+  return invokeAssistantFunction("provider-credential-status");
+}
+
+export function saveProviderCredential(provider: string, apiKey: string, model: string): Promise<{ saved: boolean; provider: string; model: string }> {
+  return invokeAssistantFunction("provider-credential-save", "POST", { provider, provider_api_key: apiKey, model });
+}
+
+export function deleteProviderCredential(provider: string): Promise<{ deleted: boolean }> {
+  return invokeAssistantFunction("provider-credential-delete", "POST", { provider });
+}
+
+export function askCloudAssistant(
+  repositoryId: number,
+  ref: string,
+  request: string,
+  provider: string,
+  apiKey: string,
+  model: string,
+  conversationHistory: CloudAssistantMessage[] = []
+): Promise<CloudAssistantResponse> {
+  return invokeAssistantFunction("assistant-intent", "POST", {
+    repository_id: repositoryId,
+    ref,
+    request,
+    provider,
+    provider_api_key: apiKey.trim(),
+    model: model.trim(),
+    conversation_history: conversationHistory.slice(-12)
+  });
 }
