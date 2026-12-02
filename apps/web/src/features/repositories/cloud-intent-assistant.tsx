@@ -6,13 +6,14 @@ import { approveCloudOperation, rejectCloudOperation } from "./cloud-operations"
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
 export function CloudIntentAssistant({
-  repositoryId, repositoryName, branch, onNavigate, onOpenFile
+  repositoryId, repositoryName, branch, onNavigate, onOpenFile, onSelectCommit
 }: {
   repositoryId: number;
   repositoryName: string;
   branch: string;
   onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "operations") => void;
   onOpenFile: (path: string) => void;
+  onSelectCommit: (oneBasedIndex: number) => boolean;
 }) {
   const [input, setInput] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -84,12 +85,15 @@ export function CloudIntentAssistant({
     }
   }
 
+  function resolvePlanInChat(planId: string) { setMessages(current => current.map(message => message.intent?.proposal?.planId === planId ? { ...message, intent: { ...message.intent!, proposal: { ...message.intent!.proposal!, planId: undefined } } } : message)); }
+
   async function approveAssistantOperation(planId: string, refreshPath?: string) {
     if (busy) return;
     setBusy(true); setError(null);
     try {
       const result = await approveCloudOperation(planId);
       const text = result.pullRequest ? `Pull request #${result.pullRequest.number} was successfully closed: ${result.pullRequest.title}.\\n${result.pullRequest.url}` : result.commit ? `Commit ${result.commit.sha.slice(0, 7)} was created on ${result.commit.branch}.\\n${result.commit.url}` : "The approved operation completed.";
+      resolvePlanInChat(planId);
       setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text }]);
       if (result.pullRequest) onNavigate("pull-requests");
       if (result.commit && refreshPath) onOpenFile(refreshPath);
@@ -104,7 +108,8 @@ export function CloudIntentAssistant({
     setBusy(true); setError(null);
     try {
       await rejectCloudOperation(planId);
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "Operation rejected. No GitHub changes were made." }]);
+      resolvePlanInChat(planId);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "Operation declined. No GitHub changes were made." }]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not reject the operation.");
     } finally { setBusy(false); }
@@ -116,6 +121,28 @@ export function CloudIntentAssistant({
     setInput("");
     setError(null);
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
+    const pending = [...messages].reverse().find(message => message.role === "assistant" && message.intent?.proposal?.planId);
+    const pendingPlanId = pending?.intent?.proposal?.planId;
+    const pendingPath = pending?.intent?.proposal?.fileChanges?.[0]?.path;
+    if (pendingPlanId && /^(confirm|confirm it|confirm operation|approve|approve it|yes|yes, confirm|proceed|execute|execute it|do it)[.!\\s]*$/i.test(request)) {
+      await approveAssistantOperation(pendingPlanId, pendingPath);
+      return;
+    }
+    if (pendingPlanId && /^(decline|decline it|decline operation|reject|reject it|cancel|cancel it|no|no, cancel)[.!\\s]*$/i.test(request)) {
+      await rejectAssistantOperation(pendingPlanId);
+      return;
+    }
+    const ordinalWords: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
+    const commitMatch = request.match(/\\b(?:show|open|view|select|inspect|go to)\\s+(?:(?:the)\\s+)?(\\d+)(?:st|nd|rd|th)?\\s+commit\\b|\\b(?:show|open|view|select|inspect)\\s+(?:the\\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\\s+commit\\b/i);
+    const commitIndex = commitMatch ? Number(commitMatch[1] ?? ordinalWords[(commitMatch[2] ?? "").toLowerCase()]) : 0;
+    if (commitIndex > 0) {
+      setBusy(true);
+      try {
+        const opened = onSelectCommit(commitIndex);
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: opened ? `Opened commit ${commitIndex} in the Commit graph and selected its details.` : `I couldn't open commit ${commitIndex}: that commit isn't in the currently loaded history. Load more history or choose a smaller position.` }]);
+      } finally { setBusy(false); }
+      return;
+    }
     setBusy(true);
     try {
       const history = messages.filter(message => message.id !== "welcome").slice(-12).map(message => ({ role: message.role, content: message.text }));
@@ -127,9 +154,8 @@ export function CloudIntentAssistant({
         intent,
         context: result.context
       }]);
-      if ((intent.kind === "navigation" || intent.kind === "information") && intent.destination !== "general") {
-        onNavigate(intent.destination);
-      }
+      if ((intent.kind === "navigation" || intent.kind === "information" || intent.kind === "operation-request") && intent.destination !== "general") onNavigate(intent.destination);
+      if (intent.destination === "files" && intent.relevantPaths.length === 1) onOpenFile(intent.relevantPaths[0]);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "The assistant could not process this request.";
       setError(message);
@@ -145,7 +171,7 @@ export function CloudIntentAssistant({
       <div className="flex items-center gap-2"><Badge tone="neutral">Repository-aware</Badge><button type="button" aria-label="Assistant settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)} className="rounded-lg border border-line p-2 text-ink-secondary hover:bg-surface-hover"><Icon name="settings" size="sm"/></button></div>
     </header>
     {settingsOpen ? <section aria-label="AI model settings" className="absolute inset-x-0 bottom-0 top-14 z-30 overflow-y-auto border-b border-line bg-surface p-4 shadow-2xl">
-      <div className="mb-3 flex items-center justify-between"><span className="text-sm font-semibold">AI provider settings</span><Badge tone={providerApiKey.trim() ? "warning" : savedCredential?.provider === provider ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : savedCredential?.provider === provider ? "Saved to account" : "Rules-only mode"}</Badge></div>
+      <div className="mb-3 flex items-center justify-between"><button type="button" onClick={() => setSettingsOpen(false)} className="inline-flex items-center gap-2 text-sm font-semibold text-ink-secondary hover:text-ink"><Icon name="arrow-left" size="sm"/>Back to chat</button><Badge tone={providerApiKey.trim() ? "warning" : savedCredential?.provider === provider ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : savedCredential?.provider === provider ? "Saved to account" : "Rules-only mode"}</Badge></div>
       <label htmlFor="cloud-model-provider" className="mb-1 block text-xs text-ink-secondary">Model provider</label>
       <select id="cloud-model-provider" aria-label="Model provider" value={provider} onChange={event => { const next = event.target.value; setProvider(next); setModel(current => !current || current === provider || current === "openrouter" ? (defaultModels[next] ?? "") : current); }} className="w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink">
         <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="together">Together AI</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option>
@@ -172,7 +198,7 @@ export function CloudIntentAssistant({
         </div> : null}
         {message.intent ? <>
           {message.intent.relevantPaths.length ? <div className="mt-3 border-t border-line pt-2"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Relevant files</p><div className="flex flex-wrap gap-1.5">{message.intent.relevantPaths.map(path => <button key={path} onClick={() => onOpenFile(path)} className="max-w-full truncate rounded-md border border-line px-2 py-1 font-mono text-[10px] text-accent hover:bg-accent/5">{path}</button>)}</div></div> : null}
-          {message.intent.proposal ? <div className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Proposed plan</span><Badge tone="warning">{message.intent.proposal.operationType === "close-pull-request" ? "Awaiting approval" : "Review required"}</Badge></div><p className="mt-2 text-xs">{message.intent.proposal.summary}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-4 text-ink-secondary">{message.intent.proposal.steps.map((step,index)=><li key={index}>{step}</li>)}</ol><p className="mt-2 text-[10px] text-ink-muted">{message.intent.proposal.operationType === "close-pull-request" ? "This action will close only the pull request shown above. GitHub will be rechecked before execution." : "No repository changes have been made. Review the operation before approving it."}</p>{message.intent.proposal.operationType === "commit-files" && message.intent.proposal.fileChanges?.length ? <div className="mt-3 space-y-3">{message.intent.proposal.fileChanges.map(change => <details key={change.path} className="rounded-lg border border-line"><summary className="cursor-pointer px-3 py-2 font-mono text-xs">{change.path} · review full file</summary><div className="grid gap-2 border-t border-line p-2"><div><p className="mb-1 text-[10px] font-semibold text-danger">CURRENT</p><pre className="max-h-48 overflow-auto rounded-md bg-danger/5 p-2 text-[10px] leading-4">{change.original}</pre></div><div><p className="mb-1 text-[10px] font-semibold text-success">PROPOSED</p><pre className="max-h-48 overflow-auto rounded-md bg-success/5 p-2 text-[10px] leading-4">{change.content}</pre></div></div></details>)}</div> : null}{message.intent.proposal.planId && (message.intent.proposal.operationType === "close-pull-request" || message.intent.proposal.operationType === "commit-files") ? <div className="mt-3 grid grid-cols-2 gap-2"><Button size="sm" disabled={busy} onClick={() => void approveAssistantOperation(message.intent!.proposal!.planId!, message.intent!.proposal!.fileChanges?.[0]?.path)}>{message.intent.proposal.operationType === "close-pull-request" ? "Approve & close PR" : "Approve & commit"}</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => void rejectAssistantOperation(message.intent!.proposal!.planId!)}>Reject</Button></div> : message.intent.proposal.operationType === "close-pull-request" ? null : <Button className="mt-3 w-full" size="sm" onClick={() => onNavigate("operations")}>Review operation</Button>}</div> : null}
+          {message.intent.proposal ? <div className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Proposed plan</span><Badge tone="warning">{message.intent.proposal.operationType === "close-pull-request" ? "Awaiting approval" : "Review required"}</Badge></div><p className="mt-2 text-xs">{message.intent.proposal.summary}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-4 text-ink-secondary">{message.intent.proposal.steps.map((step,index)=><li key={index}>{step}</li>)}</ol><p className="mt-2 text-[10px] text-ink-muted">{message.intent.proposal.operationType === "close-pull-request" ? "This action will close only the pull request shown above. GitHub will be rechecked before execution." : "No repository changes have been made. Review the operation before approving it."}</p>{message.intent.proposal.operationType === "commit-files" && message.intent.proposal.fileChanges?.length ? <div className="mt-3 space-y-3">{message.intent.proposal.fileChanges.map(change => <details key={change.path} className="rounded-lg border border-line"><summary className="cursor-pointer px-3 py-2 font-mono text-xs">{change.path} · review full file</summary><div className="grid gap-2 border-t border-line p-2"><div><p className="mb-1 text-[10px] font-semibold text-danger">CURRENT</p><pre className="max-h-48 overflow-auto rounded-md bg-danger/5 p-2 text-[10px] leading-4">{change.original}</pre></div><div><p className="mb-1 text-[10px] font-semibold text-success">PROPOSED</p><pre className="max-h-48 overflow-auto rounded-md bg-success/5 p-2 text-[10px] leading-4">{change.content}</pre></div></div></details>)}</div> : null}{message.intent.proposal.planId && (message.intent.proposal.operationType === "close-pull-request" || message.intent.proposal.operationType === "commit-files") ? <div className="mt-3 grid grid-cols-2 gap-2"><Button size="sm" disabled={busy} onClick={() => void approveAssistantOperation(message.intent!.proposal!.planId!, message.intent!.proposal!.fileChanges?.[0]?.path)}>{message.intent.proposal.operationType === "close-pull-request" ? "Confirm operation · close PR" : "Confirm operation · commit"}</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => void rejectAssistantOperation(message.intent!.proposal!.planId!)}>Decline operation</Button></div> : message.intent.proposal.operationType === "close-pull-request" ? null : <div className="mt-3 grid grid-cols-2 gap-2"><Button size="sm" disabled={!message.intent.proposal.planId || busy} onClick={() => message.intent?.proposal?.planId && void approveAssistantOperation(message.intent.proposal.planId)}>Confirm operation</Button><Button size="sm" variant="secondary" disabled={!message.intent.proposal.planId || busy} onClick={() => message.intent?.proposal?.planId && void rejectAssistantOperation(message.intent.proposal.planId)}>Decline operation</Button></div>}</div> : null}
           <p className="mt-2 text-[10px] text-ink-muted">Confidence {Math.round(message.intent.confidence * 100)}% · {message.intent.provider}</p>
         </> : null}
       </div>)}
