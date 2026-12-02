@@ -59,6 +59,35 @@ button {
   box-shadow: var(--focus-ring);
 }
 
+@media (min-width: 1280px) {
+  :root {
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    font-size: 17.5px;
+  }
+}
+
+.gitintent-assistant {
+  min-width: 0;
+}
+
+.gitintent-assistant-input {
+  min-height: 11rem;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 1279px) {
+  .gitintent-assistant {
+    height: min(86dvh, 64rem);
+    min-height: 36rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
