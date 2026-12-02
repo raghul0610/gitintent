@@ -262,7 +262,7 @@ async function assistantIntent(a:any,uid:string,body:any){
   answer=listed.length?"Branches available in "+repository.full_name+" ("+listed.length+"):\n\n"+listed.map((item:any,index:number)=>(index+1)+". "+String(item.name??"Unknown branch")+(item.protected?" · protected":"")+" · "+String(item.commit?.sha??"").slice(0,7)).join("\n"):"No branches were returned by GitHub for this repository.";
   intent={...intent,kind:"information",destination:"branches",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
  }else if(asksOldest){
-  const requestedHistoryRef=normalized.match(/\\b(?:in|on|from)\\s+([a-z0-9._/-]+)\\b/)?.[1]??ref;
+  const requestedHistoryRef=normalized.match(/\b(?:in|on|from)\s+([a-z0-9._/-]+)\b/)?.[1]??ref;
   const historyHead=requestedHistoryRef===ref?head:await gh(api+"/commits/"+encodeURIComponent(requestedHistoryRef),accessToken);
   let cursor=historyHead,steps=0;
   while(steps<500){
