@@ -13,6 +13,18 @@
 9. **Security and verification** — permission enforcement, audit, safe execution, state synchronization, recovery.
 10. **Customization and production readiness** — resizable panels, accessibility, performance, comprehensive tests and deployment.
 
+## Phase 7 acceptance
+
+- Natural-language operation requests are converted only into existing typed, allowlisted Git operations; model output never supplies executable commands or arguments.
+- Requests with missing or ambiguous parameters receive a clarification instead of a guessed operation.
+- The assistant presents responses as a persistent-in-session chat transcript and renders operation plans inline.
+- Plans show the server-generated summary, risk, warnings, and expiry before approval.
+- Approval executes only the exact server-side plan ID; repository fingerprints and operation-specific refs are revalidated by the local agent.
+- Rejected plans are explicitly invalidated server-side and cannot be replayed.
+- Successful execution is followed by repository-state verification and a refreshed repository view.
+- The initial conversational adapter supports only a deliberately bounded subset of existing handlers (stage/unstage all, commit with an explicit quoted message, local branch create/switch/delete with an explicit name, and stash save/apply/pop/drop). Other recognized operations remain clarification/navigation-only until their parameter schemas and handlers are implemented.
+- Tests cover rejected-plan invalidation and the existing plan approval/staleness protections.
+
 ## Architecture constraints
 
 - Git is authoritative for local repository state; GitHub is authoritative for remote GitHub resources.
