@@ -231,4 +231,40 @@ describe("local agent HTTP boundary and Git navigation", () => {
     expect(result.result.repository.counts.staged).toBeGreaterThan(0);
   });
 
+  it("stores OpenRouter credentials in local-agent memory without returning the secret", async () => {
+    const saved = await post("/v1/ai/config", {
+      action: "set", provider: "openrouter", model: "openrouter/free", apiKey: "test-openrouter-secret"
+    });
+    expect(saved.status).toBe(200);
+    const savedPayload = await saved.json() as Record<string, unknown>;
+    expect(savedPayload).toMatchObject({ configured: true, provider: "openrouter", model: "openrouter/free" });
+    expect(JSON.stringify(savedPayload)).not.toContain("test-openrouter-secret");
+
+    const status = await post("/v1/ai/config", { action: "get" });
+    const statusPayload = await status.json() as Record<string, unknown>;
+    expect(statusPayload).toMatchObject({ configured: true, hasApiKey: true, provider: "openrouter" });
+    expect(JSON.stringify(statusPayload)).not.toContain("test-openrouter-secret");
+  });
+
+  it("allows Ollama configuration without an API key", async () => {
+    const response = await post("/v1/ai/config", {
+      action: "set", provider: "ollama", model: "qwen2.5:3b"
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      configured: true, provider: "ollama", model: "qwen2.5:3b"
+    });
+  });
+
+  it("rejects OpenRouter configuration without an API key", async () => {
+    const response = await post("/v1/ai/config", {
+      action: "set", provider: "openrouter", model: "openrouter/free"
+    });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "AI_API_KEY_REQUIRED" }
+    });
+  });
+
+
 });
