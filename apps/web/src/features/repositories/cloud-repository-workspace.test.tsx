@@ -29,11 +29,13 @@ describe("CloudRepositoryWorkspace",()=>{
   fireEvent.click(await screen.findByRole("button",{name:"Files"}));
   fireEvent.click(await screen.findByRole("button",{name:/src\/App\.tsx/}));
   expect(await screen.findByText("export default function App() {}")).toBeInTheDocument();
-  expect(screen.getByText("read only")).toBeInTheDocument();
+  expect(screen.getByText(/read only/)).toBeInTheDocument();
  });
  it("compares a selected branch with the default branch",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  await screen.findByRole("option",{name:"feature/demo"});
   fireEvent.change(screen.getByLabelText("Branch / ref"),{target:{value:"feature/demo"}});
+  await waitFor(()=>expect(screen.getByText("Browsing: feature/demo")).toBeInTheDocument());
   fireEvent.click(screen.getByRole("button",{name:"Changes"}));
   await waitFor(()=>expect(compareCloudBranches).toHaveBeenCalledWith(123,"main","feature/demo"));
   expect(await screen.findByText("src/App.tsx")).toBeInTheDocument();
