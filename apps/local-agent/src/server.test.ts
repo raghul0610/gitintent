@@ -231,6 +231,33 @@ describe("local agent HTTP boundary and Git navigation", () => {
     expect(result.result.repository.counts.staged).toBeGreaterThan(0);
   });
 
+  it("invalidates a rejected operation plan so it cannot later execute", async () => {
+    await writeFile(join(repositoryPath, "reject-plan.txt"), "must remain unstaged\\n");
+    const planned = await post("/v1/repositories/operations/plan", {
+      path: repositoryPath,
+      operation: { type: "stage-all" }
+    });
+    expect(planned.status).toBe(200);
+    const payload = await planned.json() as { plan: { id: string } };
+
+    const rejected = await post("/v1/repositories/operations/reject", {
+      path: repositoryPath,
+      planId: payload.plan.id
+    });
+    expect(rejected.status).toBe(200);
+    await expect(rejected.json()).resolves.toMatchObject({ rejected: true });
+
+    const replay = await post("/v1/repositories/operations/execute", {
+      path: repositoryPath,
+      planId: payload.plan.id,
+      approved: true
+    });
+    expect(replay.status).toBe(404);
+    await expect(replay.json()).resolves.toMatchObject({
+      error: { code: "PLAN_NOT_FOUND" }
+    });
+  });
+
   it("stores OpenRouter credentials in local-agent memory without returning the secret", async () => {
     const saved = await post("/v1/ai/config", {
       action: "set", provider: "openrouter", model: "openrouter/free", apiKey: "test-openrouter-secret"
