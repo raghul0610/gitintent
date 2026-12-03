@@ -23,6 +23,8 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
   const [remotes, setRemotes] = useState<GitRemote[]>([]);
   const [remoteName, setRemoteName] = useState("origin");
   const [syncBranch, setSyncBranch] = useState("");
+  const [newRemoteName, setNewRemoteName] = useState("origin");
+  const [remoteUrl, setRemoteUrl] = useState("");
   const [branchName, setBranchName] = useState("");
   const [baseBranch, setBaseBranch] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("");
@@ -343,6 +345,25 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="text-sm font-semibold">Remote synchronization</h2><p className="mt-1 text-xs leading-5 text-ink-muted">Fetch, pull and push run through the paired Local Agent. Each action requires a reviewed plan and explicit approval.</p></div>
           <Badge tone="success">Approval required</Badge>
+        </div>
+        <div className="mt-4 rounded-lg border border-line p-3">
+          <h3 className="text-xs font-semibold text-ink-secondary">Manage remotes</h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="gitintent-new-remote-name" className="mb-1 block text-xs font-medium text-ink-secondary">Remote name</label>
+              <input id="gitintent-new-remote-name" value={newRemoteName} onChange={event=>setNewRemoteName(event.target.value)} maxLength={100} placeholder="origin" className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"/>
+            </div>
+            <div>
+              <label htmlFor="gitintent-remote-url" className="mb-1 block text-xs font-medium text-ink-secondary">HTTPS or SSH URL</label>
+              <input id="gitintent-remote-url" value={remoteUrl} onChange={event=>setRemoteUrl(event.target.value)} maxLength={2048} placeholder="https://github.com/owner/repository.git" className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"/>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={busy||!newRemoteName.trim()||!remoteUrl.trim()} onClick={()=>void requestPlan({type:"remote-add",remote:newRemoteName.trim(),url:remoteUrl.trim()})}>Prepare add remote</Button>
+            <Button size="sm" variant="outline" disabled={busy||!remoteName||!remoteUrl.trim()} onClick={()=>void requestPlan({type:"remote-set-url",remote:remoteName,url:remoteUrl.trim()})}>Prepare URL update</Button>
+            <Button size="sm" variant="danger" disabled={busy||!remoteName} onClick={()=>void requestPlan({type:"remote-remove",remote:remoteName})}>Prepare remove selected</Button>
+          </div>
+          <p className="mt-2 text-[11px] leading-5 text-ink-muted">Remote changes also require plan review and approval. HTTPS and SSH URLs are accepted; do not embed access tokens or passwords in a remote URL.</p>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div><label htmlFor="gitintent-sync-remote" className="mb-1 block text-xs font-medium text-ink-secondary">Remote</label><select id="gitintent-sync-remote" value={remoteName} onChange={event=>setRemoteName(event.target.value)} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"><option value="">Select remote</option>{remotes.map(remote=><option key={remote.name} value={remote.name}>{remote.name} · {remote.url}</option>)}</select></div>
