@@ -198,3 +198,6 @@
 - The local connection UI provides a source ZIP and installation/pairing steps for Node.js, Git and pnpm. It clearly distinguishes the source distribution from a signed standalone installer.
 - Cloud GitHub browsing and cloud file-commit operations remain separate from local working-tree synchronization. Fetch/pull/push are not falsely exposed as GitHub REST operations; a hosted cloud working-tree worker remains a separate deployment capability.
 - Tests cover remote sync planning, clean-tree requirements, fast-forward-only pull, non-force push and verification against a temporary bare remote.
+
+- Remote configuration can be added, updated and removed through the same approval-gated plan lifecycle. Remote URLs are restricted to HTTPS/SSH forms without embedded passwords, sanitized destinations are displayed in previews, and remote configuration is included in the repository-state fingerprint so stale plans are rejected.
+- Fetch verification confirms `FETCH_HEAD` resolves to a Git object; pull and push verify the resulting commit state.
