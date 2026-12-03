@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { GitBranch, GitOperation, GitOperationPlan, GitStash } from "@gitintent/shared-contracts";
+import type { GitBranch, GitOperation, GitOperationPlan, GitRemote, GitStash } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
 import {
   createRepositoryOperationPlan,
@@ -17,7 +17,7 @@ interface OperationsViewProps {
 
 export function OperationsView({ path, token, onRefresh }: OperationsViewProps) {
   const [branches, setBranches] = useState<GitBranch[]>([]);
-  const [stashes, setStashes] = useState<GitStash[]>([]);
+  const [stashes, setStashes] = useState<GitStash[]>([]);\n  const [remotes, setRemotes] = useState<GitRemote[]>([]);\n  const [remoteName, setRemoteName] = useState("origin");\n  const [syncBranch, setSyncBranch] = useState("");
   const [branchName, setBranchName] = useState("");
   const [baseBranch, setBaseBranch] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("");
@@ -35,7 +35,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
       fetchRepositoryStashes(path, token)
     ]);
     setBranches(nextBranches.filter((branch) => branch.kind === "local"));
-    setStashes(nextStashes);
+    setStashes(nextStashes);\n    setRemotes(nextRemotes);\n    setRemoteName(current => current && nextRemotes.some(remote => remote.name === current) ? current : nextRemotes[0]?.name ?? "");\n    setSyncBranch(current => current && nextBranches.some(branch => branch.kind === "local" && branch.name === current) ? current : nextBranches.find(branch => branch.kind === "local" && branch.current)?.name ?? "");
     setSelectedBranch((current) => current && nextBranches.some((branch) => branch.kind === "local" && branch.name === current)
       ? current
       : nextBranches.find((branch) => branch.kind === "local" && !branch.current)?.name ?? "");
@@ -155,9 +155,9 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
       title: "Remote and synchronization",
       items: [
         ["Add / edit / remove remote", "Manage remote repository references.", "Planned"],
-        ["Fetch", "Download remote refs and objects without integrating changes.", "Planned"],
-        ["Pull", "Fetch and integrate remote changes into the current branch.", "Planned"],
-        ["Push", "Publish local commits and refs to a remote.", "Planned"],
+        ["Fetch", "Download remote refs and objects without integrating changes.", "Available"],
+        ["Pull", "Fast-forward the current branch; divergent histories are rejected.", "Available"],
+        ["Push", "Publish the current branch; non-fast-forward updates are rejected.", "Available"],
         ["Set upstream", "Configure the upstream branch for tracking.", "Planned"]
       ]
     },
@@ -318,6 +318,24 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
             </div>
           </section>
         </div>
+      </Surface>
+
+      <Surface className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 className="text-sm font-semibold">Remote synchronization</h2><p className="mt-1 text-xs leading-5 text-ink-muted">Fetch, pull and push run through the paired Local Agent. Each action requires a reviewed plan and explicit approval.</p></div>
+          <Badge tone="success">Approval required</Badge>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div><label htmlFor="gitintent-sync-remote" className="mb-1 block text-xs font-medium text-ink-secondary">Remote</label><select id="gitintent-sync-remote" value={remoteName} onChange={event=>setRemoteName(event.target.value)} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"><option value="">Select remote</option>{remotes.map(remote=><option key={remote.name} value={remote.name}>{remote.name} · {remote.url}</option>)}</select></div>
+          <div><label htmlFor="gitintent-sync-branch" className="mb-1 block text-xs font-medium text-ink-secondary">Current local branch</label><select id="gitintent-sync-branch" value={syncBranch} onChange={event=>setSyncBranch(event.target.value)} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm">{branches.map(branch=><option key={branch.name} value={branch.name}>{branch.name}{branch.current?" (current)":""}</option>)}</select></div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" disabled={busy||!remoteName} onClick={()=>void requestPlan({type:"remote-fetch",remote:remoteName})}><Icon name="download" size="sm"/> Prepare fetch</Button>
+          <Button size="sm" variant="outline" disabled={busy||!remoteName||!syncBranch} onClick={()=>void requestPlan({type:"remote-pull",remote:remoteName,branch:syncBranch})}><Icon name="refresh" size="sm"/> Prepare pull</Button>
+          <Button size="sm" variant="outline" disabled={busy||!remoteName||!syncBranch} onClick={()=>void requestPlan({type:"remote-push",remote:remoteName,branch:syncBranch})}><Icon name="upload" size="sm"/> Prepare push</Button>
+        </div>
+        {!remotes.length?<p className="mt-3 text-xs text-warning">No Git remote is configured. Add a remote before synchronizing.</p>:null}
+        <p className="mt-3 text-[11px] leading-5 text-ink-muted">Pull is fast-forward-only and requires a clean working tree. Push never force-updates a remote branch. Git uses the computer's configured credential helper; GitIntent does not collect remote credentials.</p>
       </Surface>
 
       {error ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p> : null}
