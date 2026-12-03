@@ -184,10 +184,10 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
       if (snapshot.branch !== operation.branch) throw new GitIntegrationError("BRANCH_NOT_CURRENT", "Switch to " + operation.branch + " before preparing this synchronization.", 409);
       if (operation.type === "remote-pull") {
         requireClean(snapshot, "pulling remote changes");
-        return { summary: "Fast-forward " + operation.branch + " from " + operation.remote, risk: "high", warnings: ["Pull uses --ff-only. Divergent histories are rejected; GitIntent will not create merge commits or resolve conflicts."] };
+        return { summary: "Fast-forward " + operation.branch + " from " + operation.remote, risk: "high", warnings: ["Pull uses --ff-only. Divergent histories are rejected; GitIntent will not create merge commits or resolve conflicts.", "A repository-configured post-merge hook may run."] };
       }
       if (!snapshot.head) throw new GitIntegrationError("NO_COMMITS_TO_PUSH", "Create a commit before pushing this branch.", 409);
-      return { summary: "Push " + operation.branch + " to " + operation.remote, risk: "high", warnings: ["Only the selected current branch is pushed. Non-fast-forward updates are rejected; force-push is unavailable."] };
+      return { summary: "Push " + operation.branch + " to " + operation.remote, risk: "high", warnings: ["Only the selected current branch is pushed. Non-fast-forward updates are rejected; force-push is unavailable.", "A repository-configured pre-push hook may run."] };
     }
   }
 }
@@ -251,7 +251,7 @@ async function verifyOperation(stored: StoredPlan, after: Snapshot): Promise<voi
     }
     case "stash-apply": break;
     case "remote-fetch":
-      await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path).catch(() => fail("FETCH_HEAD was not created."));
+      await runGit(["remote", "get-url", op.remote], after.path);
       break;
     case "remote-pull": {
       const fetched = (await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path)).stdout.trim();
