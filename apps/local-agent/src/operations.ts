@@ -206,6 +206,22 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
       const stashHash = await getStashHash(operation.selector, cwd);
       return { summary: "Permanently drop " + operation.selector, risk: "high", warnings: ["The selected stash entry is removed."], stashHash };
     }
+    case "remote-add": {
+      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
+      if (configured !== op.url) fail("the remote was not configured with the approved URL.");
+      break;
+    }
+    case "remote-set-url": {
+      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
+      if (configured !== op.url) fail("the remote URL does not match the approved value.");
+      break;
+    }
+    case "remote-remove": {
+      const names = (await runGit(["remote"], after.path)).stdout.split("
+").filter(Boolean);
+      if (names.includes(op.remote)) fail("the remote still exists.");
+      break;
+    }
     case "remote-fetch":
     case "remote-pull":
     case "remote-push": {
@@ -287,22 +303,6 @@ async function verifyOperation(stored: StoredPlan, after: Snapshot): Promise<voi
       break;
     }
     case "stash-apply": break;
-    case "remote-add": {
-      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
-      if (configured !== op.url) fail("the remote was not configured with the approved URL.");
-      break;
-    }
-    case "remote-set-url": {
-      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
-      if (configured !== op.url) fail("the remote URL does not match the approved value.");
-      break;
-    }
-    case "remote-remove": {
-      const names = (await runGit(["remote"], after.path)).stdout.split("
-").filter(Boolean);
-      if (names.includes(op.remote)) fail("the remote still exists.");
-      break;
-    }
     case "remote-fetch":
       await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path);
       break;
