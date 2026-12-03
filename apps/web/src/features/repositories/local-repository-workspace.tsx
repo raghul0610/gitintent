@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { IntentDestination, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { RepositoryStatus } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
 import { RepositoryWorkspace } from "./repository-workspace";
 import { refreshLocalRepository } from "./local-agent-client";
@@ -95,7 +95,6 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
             repository={repository}
             agentToken={agentToken}
             section={section}
-            githubDestination={githubDestination}
             refreshing={refreshing}
             refreshError={refreshError}
             onRefresh={() => void refresh()}
