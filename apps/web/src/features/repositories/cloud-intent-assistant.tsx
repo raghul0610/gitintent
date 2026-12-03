@@ -50,7 +50,7 @@ export function CloudIntentAssistant({
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, busy]);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" }); }, [messages, busy]);
 
   async function saveKey() {
     if (!providerApiKey.trim() || credentialBusy) return;
