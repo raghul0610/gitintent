@@ -91,15 +91,15 @@ export function RepositoryConnectDialog({
 
         <div className="rounded-lg border border-line bg-canvas p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><p className="text-xs font-semibold text-ink">GitIntent Local Agent</p><p className="mt-1 text-[11px] text-ink-muted">Install the companion process on the computer that contains your Git repository.</p></div>
+            <div><p className="text-xs font-semibold text-ink">GitIntent Local Agent</p><p className="mt-1 text-[11px] text-ink-muted">One-time setup for the computer that contains your Git repository.</p></div>
             <a href="https://github.com/raghul0610/gitintent/archive/refs/heads/phase-21-unified-cloud-local-workspace.zip" className="text-xs font-medium text-accent underline" target="_blank" rel="noreferrer">Download source ZIP</a>
           </div>
           <ol className="mt-3 list-decimal space-y-1 pl-4 text-[11px] leading-5 text-ink-secondary">
-            <li>Install Node.js 20+, Git and pnpm 9 (Corepack is recommended).</li>
-            <li>Extract the ZIP and open a terminal in the extracted GitIntent folder.</li>
-            <li>Run <code className="font-mono text-ink">powershell -ExecutionPolicy Bypass -File .\\scripts\\install-local-agent.ps1</code>.</li>
-            <li>Start it with <code className="font-mono text-ink">pnpm dev:agent</code> and keep the terminal open.</li>
-            <li>Paste the one-time pairing token shown in the terminal below.</li>
+            <li>Install <a className="text-accent underline" href="https://nodejs.org/" target="_blank" rel="noreferrer">Node.js 20+</a> and <a className="text-accent underline" href="https://git-scm.com/downloads" target="_blank" rel="noreferrer">Git for Windows</a> if they are not already installed.</li>
+            <li>Download and extract the ZIP, then open PowerShell in the extracted GitIntent folder.</li>
+            <li>Run this single setup command. It installs dependencies, builds the agent, and starts it automatically:</li>
+            <li><code className="block break-all rounded bg-surface px-2 py-2 font-mono text-ink">powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\install-local-agent.ps1</code></li>
+            <li>Leave that window open and paste the pairing token printed there into the field below.</li>
           </ol>
           <p className="mt-2 text-[10px] text-ink-muted">This is a source distribution, not a signed standalone installer. The agent binds to 127.0.0.1 and does not expose your repository over the network.</p>
         </div>
@@ -108,7 +108,7 @@ export function RepositoryConnectDialog({
           <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-ink-secondary">
             <p>{healthError}</p>
             <p className="mt-2 text-xs leading-5">
-              In the project directory, run <code className="font-mono text-ink">pnpm dev:agent</code>. Keep that terminal open while using GitIntent.
+              Extract the GitIntent ZIP, open PowerShell in that folder, and run the setup command shown above. It will start the agent when setup finishes.
             </p>
           </div>
         ) : null}
@@ -151,7 +151,7 @@ export function RepositoryConnectDialog({
 
         <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
           <p className="max-w-[17rem] text-[11px] leading-5 text-ink-muted">
-            Repository operations run only through validated, approval-gated plans. Fetch, pull and push are available in the Operations workspace.
+            The agent runs only on this computer. Keep its PowerShell window open while using the Local workspace.
           </p>
           <div className="flex shrink-0 gap-2">
             <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
