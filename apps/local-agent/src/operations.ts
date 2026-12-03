@@ -259,7 +259,7 @@ async function verifyOperation(stored: StoredPlan, after: Snapshot): Promise<voi
       break;
     }
     case "remote-push": {
-      const remoteHead = (await runGit(["ls-remote", "--heads", op.remote, "refs/heads/" + op.branch], after.path)).stdout.trim().split(/\\s+/)[0];
+      const remoteHead = (await runGit(["ls-remote", "--heads", op.remote, "refs/heads/" + op.branch], after.path)).stdout.trim().split("\t")[0];
       if (!after.head || remoteHead !== after.head) fail("the remote branch does not point to the pushed commit.");
       break;
     }
