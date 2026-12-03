@@ -106,7 +106,7 @@ export type GitOperation =
   | { type: "stash-apply"; selector: string }
   | { type: "stash-pop"; selector: string }
   | { type: "stash-drop"; selector: string }
-  | { type: "remote-fetch"; remote: string }
+  | { type: "remote-add"; remote: string; url: string }\n  | { type: "remote-set-url"; remote: string; url: string }\n  | { type: "remote-remove"; remote: string }\n  | { type: "remote-fetch"; remote: string }
   | { type: "remote-pull"; remote: string; branch: string }
   | { type: "remote-push"; remote: string; branch: string };
 
