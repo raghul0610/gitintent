@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import type { GitRemote, RepositoryStatus } from "@gitintent/shared-contracts";\nimport type { ConnectedRepository } from "../auth/connected-repositories";
+import type { GitRemote, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
 import { RepositoryWorkspace } from "./repository-workspace";
 import { fetchRepositoryRemotes, refreshLocalRepository } from "./local-agent-client";
@@ -20,14 +21,17 @@ const sections: Array<{ id: LocalSection; label: string; icon: "folder" | "fileD
 interface LocalRepositoryWorkspaceProps {
   repository: RepositoryStatus;
   agentToken: string;
-  onDisconnect: () => void;\n  cloudRepository: ConnectedRepository | null;\n  onOpenCloudRepository: () => void;
+  onDisconnect: () => void;
+  cloudRepository: ConnectedRepository | null;
+  onOpenCloudRepository: () => void;
 }
 
 export function LocalRepositoryWorkspace({ repository: initialRepository, agentToken, onDisconnect, cloudRepository, onOpenCloudRepository }: LocalRepositoryWorkspaceProps) {
   const [repository, setRepository] = useState(initialRepository);
   const [section, setSection] = useState<LocalSection>("overview");
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState<string | null>(null);\n  const [remotes, setRemotes] = useState<GitRemote[]>([]);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [remotes, setRemotes] = useState<GitRemote[]>([]);
 
   useEffect(() => {
     setRepository(initialRepository);
@@ -37,13 +41,24 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
     setRefreshing(true);
     setRefreshError(null);
     try {
-      const [nextRepository, nextRemotes] = await Promise.all([refreshLocalRepository(repository.path, agentToken), fetchRepositoryRemotes(repository.path, agentToken)]);\n      setRepository(nextRepository);\n      setRemotes(nextRemotes);
+      const [nextRepository, nextRemotes] = await Promise.all([refreshLocalRepository(repository.path, agentToken), fetchRepositoryRemotes(repository.path, agentToken)]);
+      setRepository(nextRepository);
+      setRemotes(nextRemotes);
     } catch (error) {
       setRefreshError(error instanceof Error ? error.message : "Could not refresh the local repository.");
     } finally {
       setRefreshing(false);
     }
-  }, [repository.path, agentToken]);\n\n  useEffect(() => {\n    let active = true;\n    void fetchRepositoryRemotes(repository.path, agentToken).then(value => { if (active) setRemotes(value); }).catch(() => undefined);\n    return () => { active = false; };\n  }, [repository.path, agentToken]);\n\n  const expectedRemotePath = cloudRepository ? `${cloudRepository.owner_login}/${cloudRepository.repository_name}`.toLowerCase() : null;\n  const linkedRemote = expectedRemotePath ? remotes.find(remote => remote.url.replace(/\\.git$/i, "").split("/").slice(-2).join("/").toLowerCase() === expectedRemotePath) : undefined;
+  }, [repository.path, agentToken]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchRepositoryRemotes(repository.path, agentToken).then(value => { if (active) setRemotes(value); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [repository.path, agentToken]);
+
+  const expectedRemotePath = cloudRepository ? `${cloudRepository.owner_login}/${cloudRepository.repository_name}`.toLowerCase() : null;
+  const linkedRemote = expectedRemotePath ? remotes.find(remote => remote.url.replace(/\\.git$/i, "").split("/").slice(-2).join("/").toLowerCase() === expectedRemotePath) : undefined;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden">
@@ -51,7 +66,8 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate font-display text-2xl font-semibold">{repository.name}</h1>
-            <Badge tone="success">Local</Badge>\n            {linkedRemote ? <Badge tone="info">Linked to GitHub</Badge> : null}
+            <Badge tone="success">Local</Badge>
+            {linkedRemote ? <Badge tone="info">Linked to GitHub</Badge> : null}
             <Badge tone={repository.isClean ? "success" : "warning"}>{repository.isClean ? "Clean" : `${repository.counts.total} changes`}</Badge>
           </div>
           <p className="mt-1 break-all font-mono text-[11px] text-ink-muted">{repository.path}</p>
@@ -63,7 +79,8 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
           <Button size="sm" variant="outline" loading={refreshing} onClick={() => void refresh()}>
             <Icon name="refresh" size="sm" /> Refresh
           </Button>
-          {linkedRemote && cloudRepository ? <Button size="sm" variant="outline" onClick={onOpenCloudRepository}>Open GitHub view</Button> : null}\n          <Button size="sm" variant="secondary" onClick={onDisconnect}>Disconnect</Button>
+          {linkedRemote && cloudRepository ? <Button size="sm" variant="outline" onClick={onOpenCloudRepository}>Open GitHub view</Button> : null}
+          <Button size="sm" variant="secondary" onClick={onDisconnect}>Disconnect</Button>
         </div>
       </header>
 
