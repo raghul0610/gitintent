@@ -1,0 +1,90 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { executeRepositoryOperation, planRepositoryOperation } from "./operations.js";
+
+describe("approval-gated remote synchronization", () => {
+  let root: string;
+  let repositoryPath: string;
+  let remotePath: string;
+  let peerPath: string;
+
+  function git(args: string[], cwd = repositoryPath): string {
+    return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  }
+
+  async function approve(operation: unknown) {
+    const plan = await planRepositoryOperation(repositoryPath, operation);
+    return executeRepositoryOperation(repositoryPath, plan.id, true);
+  }
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "gitintent-remote-sync-"));
+    remotePath = join(root, "remote.git");
+    const seedPath = join(root, "seed");
+    repositoryPath = join(root, "local");
+    peerPath = join(root, "peer");
+    execFileSync("git", ["init", "--bare", "--initial-branch=main", remotePath], { stdio: "ignore" });
+    execFileSync("git", ["init", "-b", "main", seedPath], { stdio: "ignore" });
+    execFileSync("git", ["config", "user.name", "GitIntent Test"], { cwd: seedPath });
+    execFileSync("git", ["config", "user.email", "gitintent-test@example.invalid"], { cwd: seedPath });
+    await writeFile(join(seedPath, "tracked.txt"), "initial\n");
+    execFileSync("git", ["add", "tracked.txt"], { cwd: seedPath });
+    execFileSync("git", ["commit", "-m", "initial"], { cwd: seedPath, stdio: "ignore" });
+    execFileSync("git", ["remote", "add", "origin", remotePath], { cwd: seedPath });
+    execFileSync("git", ["push", "-u", "origin", "main"], { cwd: seedPath, stdio: "ignore" });
+    execFileSync("git", ["clone", remotePath, repositoryPath], { stdio: "ignore" });
+    execFileSync("git", ["config", "user.name", "GitIntent Test"], { cwd: repositoryPath });
+    execFileSync("git", ["config", "user.email", "gitintent-test@example.invalid"], { cwd: repositoryPath });
+    execFileSync("git", ["clone", remotePath, peerPath], { stdio: "ignore" });
+    execFileSync("git", ["config", "user.name", "Peer Test"], { cwd: peerPath });
+    execFileSync("git", ["config", "user.email", "peer@example.invalid"], { cwd: peerPath });
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it("fetches remote refs without changing the checked-out commit", async () => {
+    await writeFile(join(peerPath, "peer.txt"), "remote update\n");
+    execFileSync("git", ["add", "peer.txt"], { cwd: peerPath });
+    execFileSync("git", ["commit", "-m", "remote update"], { cwd: peerPath, stdio: "ignore" });
+    execFileSync("git", ["push", "origin", "main"], { cwd: peerPath, stdio: "ignore" });
+    const before = git(["rev-parse", "HEAD"]);
+    await approve({ type: "remote-fetch", remote: "origin" });
+    expect(git(["rev-parse", "HEAD"])).toBe(before);
+    expect(git(["rev-parse", "refs/remotes/origin/main"])).not.toBe(before);
+  });
+
+  it("pulls only fast-forward changes into a clean working tree", async () => {
+    await writeFile(join(peerPath, "peer.txt"), "remote update\n");
+    execFileSync("git", ["add", "peer.txt"], { cwd: peerPath });
+    execFileSync("git", ["commit", "-m", "remote update"], { cwd: peerPath, stdio: "ignore" });
+    execFileSync("git", ["push", "origin", "main"], { cwd: peerPath, stdio: "ignore" });
+    await approve({ type: "remote-pull", remote: "origin", branch: "main" });
+    expect(git(["rev-parse", "HEAD"])).toBe(git(["rev-parse", "refs/remotes/origin/main"]));
+    expect(git(["status", "--porcelain"])).toBe("");
+  });
+
+  it("rejects pull when the working tree is dirty", async () => {
+    await writeFile(join(repositoryPath, "local.txt"), "uncommitted\n");
+    await expect(planRepositoryOperation(repositoryPath, { type: "remote-pull", remote: "origin", branch: "main" }))
+      .rejects.toMatchObject({ code: "WORKING_TREE_NOT_CLEAN" });
+  });
+
+  it("pushes the selected current branch without force", async () => {
+    await writeFile(join(repositoryPath, "local.txt"), "local commit\n");
+    git(["add", "local.txt"]);
+    git(["commit", "-m", "local commit"]);
+    await approve({ type: "remote-push", remote: "origin", branch: "main" });
+    const remoteHead = execFileSync("git", ["--git-dir", remotePath, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim();
+    expect(remoteHead).toBe(git(["rev-parse", "HEAD"]));
+  });
+
+  it("rejects malformed remote names before invoking Git", async () => {
+    await expect(planRepositoryOperation(repositoryPath, { type: "remote-fetch", remote: "--upload-pack=evil" }))
+      .rejects.toMatchObject({ code: "INVALID_REMOTE_NAME" });
+  });
+});
