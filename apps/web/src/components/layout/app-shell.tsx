@@ -43,39 +43,44 @@ export function AppShell() {
 
     const restoreCloud = listConnectedRepositories()
       .then((items) => {
-        if (!active) return;
         const savedId = window.localStorage.getItem("gitintent:selected-repository");
         const saved = items.find((item) => item.id === savedId) ?? items[0] ?? null;
-        setRepository(saved);
+        if (active) setRepository(saved);
         if (!saved) window.localStorage.removeItem("gitintent:selected-repository");
+        return saved;
       })
       .catch(() => {
         if (active) setRepository(null);
+        return null;
       });
 
     const restoreLocal = savedPath && savedToken
       ? discoverLocalRepository(savedPath, savedToken)
           .then((result) => {
-            if (!active) return;
-            setLocalRepository(result);
-            setLocalToken(savedToken);
+            if (active) {
+              setLocalRepository(result);
+              setLocalToken(savedToken);
+            }
+            return true;
           })
           .catch(() => {
-            if (!active) return;
-            window.sessionStorage.removeItem(LOCAL_PATH_KEY);
-            window.sessionStorage.removeItem(LOCAL_TOKEN_KEY);
-            setLocalRepository(null);
-            setLocalToken("");
+            if (active) {
+              window.sessionStorage.removeItem(LOCAL_PATH_KEY);
+              window.sessionStorage.removeItem(LOCAL_TOKEN_KEY);
+              setLocalRepository(null);
+              setLocalToken("");
+            }
+            return false;
           })
-      : Promise.resolve();
+      : Promise.resolve(false);
 
-    void Promise.all([restoreCloud, restoreLocal]).finally(() => {
+    void Promise.all([restoreCloud, restoreLocal]).then(([savedCloud, restoredLocal]) => {
       if (!active) return;
-      const hasLocal = Boolean(savedPath && savedToken);
-      const nextMode: WorkspaceMode = savedMode === "local" && hasLocal ? "local" : "cloud";
+      const nextMode: WorkspaceMode = savedMode === "local" && restoredLocal ? "local" : "cloud";
       setMode(nextMode);
-      setSelecting(nextMode === "cloud");
-      setRestoring(false);
+      setSelecting(nextMode === "cloud" && !savedCloud);
+    }).finally(() => {
+      if (active) setRestoring(false);
     });
 
     return () => { active = false; };
