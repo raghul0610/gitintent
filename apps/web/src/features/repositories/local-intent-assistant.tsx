@@ -98,7 +98,8 @@ export function LocalIntentAssistant({
         answer += ` I'll open the ${intent.destination} section.`;
       }
       setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: answer }]);
-      if (intent.destination && destinations[intent.destination]) onNavigate(intent.destination);
+      const localDestination = intent.destination ? destinations[intent.destination] : undefined;
+      if (localDestination) onNavigate(localDestination);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "The Local Agent could not interpret that request.";
       setError(message);
