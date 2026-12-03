@@ -58,7 +58,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
   }, [repository.path, agentToken]);
 
   const expectedRemotePath = cloudRepository ? `${cloudRepository.owner_login}/${cloudRepository.repository_name}`.toLowerCase() : null;
-  const linkedRemote = expectedRemotePath ? remotes.find(remote => remote.url.replace(/\\.git$/i, "").split("/").slice(-2).join("/").toLowerCase() === expectedRemotePath) : undefined;
+  const linkedRemote = expectedRemotePath ? remotes.find(remote => remote.url.replace(/\.git$/i, "").split("/").slice(-2).join("/").toLowerCase() === expectedRemotePath) : undefined;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden">
