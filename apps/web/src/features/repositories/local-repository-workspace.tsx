@@ -3,6 +3,7 @@ import type { GitRemote, RepositoryStatus } from "@gitintent/shared-contracts";
 import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
 import { RepositoryWorkspace } from "./repository-workspace";
+import { LocalIntentAssistant } from "./local-intent-assistant";
 import { fetchRepositoryRemotes, refreshLocalRepository } from "./local-agent-client";
 
 type LocalSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
@@ -86,7 +87,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
 
       {refreshError ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-xs text-danger">{refreshError}</p> : null}
 
-      <div className="grid min-h-0 flex-1 gap-3 overflow-hidden xl:grid-cols-[190px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto xl:grid-cols-[190px_minmax(0,1fr)_minmax(320px,380px)] xl:overflow-hidden">
         <Surface className="min-h-0 overflow-y-auto p-2">
           <p className="px-3 pb-2 pt-2 text-[10px] font-semibold uppercase tracking-[.15em] text-ink-muted">Local repository</p>
           <nav aria-label="Local repository sections" className="grid gap-1">
@@ -104,7 +105,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
             ))}
           </nav>
         </Surface>
-        <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain pr-1">
+        <div className="min-h-[24rem] min-w-0 overflow-y-auto overscroll-contain pr-1">
           <RepositoryWorkspace
             repository={repository}
             agentToken={agentToken}
@@ -114,6 +115,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
             onRefresh={() => void refresh()}
           />
         </div>
+        <LocalIntentAssistant repository={repository} token={agentToken} onNavigate={setSection} />
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[10px] text-ink-muted">
         <span>Local workspace · Git operations require an approved plan</span>
