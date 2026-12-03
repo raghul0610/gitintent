@@ -105,7 +105,10 @@ export type GitOperation =
   | { type: "stash-save"; message: string }
   | { type: "stash-apply"; selector: string }
   | { type: "stash-pop"; selector: string }
-  | { type: "stash-drop"; selector: string };
+  | { type: "stash-drop"; selector: string }
+  | { type: "remote-fetch"; remote: string }
+  | { type: "remote-pull"; remote: string; branch: string }
+  | { type: "remote-push"; remote: string; branch: string };
 
 export interface GitOperationPlan {
   id: string;
@@ -182,4 +185,29 @@ export interface CloudOperationEvent {
   step: string;
   message: string;
   created_at: string;
+}
+
+
+/** Execution target selected by the repository workspace, never by model output. */
+export type GitExecutionTarget = "local-agent" | "github-cloud";
+
+export interface GitOperationRequest {
+  target: GitExecutionTarget;
+  operation: GitOperation;
+}
+
+export interface RepositoryWorkspaceIdentity {
+  id: string;
+  name: string;
+  provider: "local" | "github";
+  defaultBranch: string | null;
+}
+
+export interface RemoteSyncStatus {
+  remote: string;
+  branch: string | null;
+  ahead: number;
+  behind: number;
+  canPush: boolean;
+  canPull: boolean;
 }
