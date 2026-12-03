@@ -122,6 +122,16 @@ async function getStashHash(selector: string, cwd: string): Promise<string> {
   return match[1];
 }
 
+function safeRemoteLabel(value: string): string {
+  try {
+    const parsed = new URL(value);
+    return parsed.host + parsed.pathname.replace(/\/$/, "");
+  } catch {
+    const scp = value.match(/^(?:[^@]+@)?([^:]+):(.+)$/);
+    return scp ? scp[1] + "/" + scp[2] : "configured remote";
+  }
+}
+
 function requireClean(snapshot: Snapshot, action: string): void {
   if (snapshot.status.changes.length) throw new GitIntegrationError("WORKING_TREE_NOT_CLEAN", "Commit or stash your current changes before " + action + ".", 409);
 }
@@ -205,19 +215,21 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
     case "remote-fetch":
     case "remote-pull":
     case "remote-push": {
-      try { await runGit(["remote", "get-url", operation.remote], cwd); }
-      catch { throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured in this repository.", 404); }
+      const fetchUrl = (await runGit(["remote", "get-url", operation.remote], cwd).catch(() => {
+        throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured in this repository.", 404);
+      })).stdout.trim();
       if (operation.type === "remote-fetch") {
-        return { summary: "Fetch updates from " + operation.remote, risk: "medium", warnings: ["Downloads remote objects and updates remote-tracking refs without changing checked-out files."] };
+        return { summary: "Fetch from " + operation.remote + " (" + safeRemoteLabel(fetchUrl) + ")", risk: "medium", warnings: ["Downloads remote objects and updates remote-tracking refs without changing checked-out files."] };
       }
       await runGit(["check-ref-format", "--branch", operation.branch], cwd);
       if (snapshot.branch !== operation.branch) throw new GitIntegrationError("BRANCH_NOT_CURRENT", "Switch to " + operation.branch + " before preparing this synchronization.", 409);
       if (operation.type === "remote-pull") {
         requireClean(snapshot, "pulling remote changes");
-        return { summary: "Fast-forward " + operation.branch + " from " + operation.remote, risk: "high", warnings: ["Pull uses --ff-only. Divergent histories are rejected; GitIntent will not create merge commits or resolve conflicts.", "A repository-configured post-merge hook may run."] };
+        return { summary: "Fast-forward " + operation.branch + " from " + operation.remote + " (" + safeRemoteLabel(fetchUrl) + ")", risk: "high", warnings: ["Pull uses --ff-only. Divergent histories are rejected; GitIntent will not create merge commits or resolve conflicts.", "A repository-configured post-merge hook may run."] };
       }
       if (!snapshot.head) throw new GitIntegrationError("NO_COMMITS_TO_PUSH", "Create a commit before pushing this branch.", 409);
-      return { summary: "Push " + operation.branch + " to " + operation.remote, risk: "high", warnings: ["Only the selected current branch is pushed. Non-fast-forward updates are rejected; force-push is unavailable.", "A repository-configured pre-push hook may run."] };
+      const pushUrl = (await runGit(["remote", "get-url", "--push", operation.remote], cwd)).stdout.trim();
+      return { summary: "Push " + operation.branch + " to " + operation.remote + " (" + safeRemoteLabel(pushUrl) + ")", risk: "high", warnings: ["Only the selected current branch is pushed. Non-fast-forward updates are rejected; force-push is unavailable.", "A repository-configured pre-push hook may run."] };
     }
   }
 }
