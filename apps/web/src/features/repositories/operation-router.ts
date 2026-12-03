@@ -40,31 +40,35 @@ export function createGitOperationRouter(adapters: Partial<Record<"local-agent",
     return adapter;
   }
 
-  return {
-    createPlan(request: GitOperationRequest): Promise<GitOperationPlan | CloudPlanResponse> {
-      if (request.target === "local-agent") return localAdapter().createPlan(request.operation);
-      const operation: CloudFileCommitOperation = request.operation;
-      return createCloudOperationPlan({
-        repositoryId: operation.repositoryId,
-        branch: operation.branch,
-        summary: operation.summary,
-        commitMessage: operation.commitMessage,
-        files: operation.files
-      });
-    },
+  function createPlan(request: { target: "local-agent"; operation: GitOperation }): Promise<GitOperationPlan>;
+  function createPlan(request: { target: "github-cloud"; operation: CloudFileCommitOperation }): Promise<CloudPlanResponse>;
+  function createPlan(request: GitOperationRequest): Promise<GitOperationPlan | CloudPlanResponse> {
+    if (request.target === "local-agent") return localAdapter().createPlan(request.operation);
+    const operation = request.operation;
+    return createCloudOperationPlan({
+      repositoryId: operation.repositoryId,
+      branch: operation.branch,
+      summary: operation.summary,
+      commitMessage: operation.commitMessage,
+      files: operation.files
+    });
+  }
 
-    executePlan(request: GitOperationRequest, planId: string, approved: boolean): Promise<GitOperationResult | CloudExecutionResponse> {
-      if (!approved) throw new OperationRoutingError("Explicit approval is required before execution.");
-      if (request.target === "local-agent") return localAdapter().executePlan(planId, approved);
-      return approveCloudOperation(planId);
-    },
+  function executePlan(request: { target: "local-agent"; operation: GitOperation }, planId: string, approved: boolean): Promise<GitOperationResult>;
+  function executePlan(request: { target: "github-cloud"; operation: CloudFileCommitOperation }, planId: string, approved: boolean): Promise<CloudExecutionResponse>;
+  function executePlan(request: GitOperationRequest, planId: string, approved: boolean): Promise<GitOperationResult | CloudExecutionResponse> {
+    if (!approved) throw new OperationRoutingError("Explicit approval is required before execution.");
+    if (request.target === "local-agent") return localAdapter().executePlan(planId, approved);
+    return approveCloudOperation(planId);
+  }
 
-    async rejectPlan(request: GitOperationRequest, planId: string): Promise<void> {
-      if (request.target === "local-agent") return localAdapter().rejectPlan(planId);
-      const result = await rejectCloudOperation(planId);
-      if (!result.success) throw new OperationRoutingError("The cloud operation plan could not be rejected.");
-    }
-  };
+  async function rejectPlan(request: GitOperationRequest, planId: string): Promise<void> {
+    if (request.target === "local-agent") return localAdapter().rejectPlan(planId);
+    const result = await rejectCloudOperation(planId);
+    if (!result.success) throw new OperationRoutingError("The cloud operation plan could not be rejected.");
+  }
+
+  return { createPlan, executePlan, rejectPlan };
 }
 
 export type { GitExecutionTarget };
