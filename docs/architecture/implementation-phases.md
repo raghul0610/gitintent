@@ -183,3 +183,18 @@
 - Successful commits are fetched and verified against the expected parent before the operation is marked completed.
 - Activity events record plan readiness, rejection, successful completion, or failure.
 - Tests cover expiry, duplicate approval, rejected-plan replay, stale branch/file state, and successful verification before enabling production execution.
+
+
+## Phase 21 — unified cloud and local workspace
+
+- The workspace has explicit execution targets: `local-agent` and `github-cloud`. The active repository adapter, not model output, selects the target.
+- Shared contracts define Git operations, execution targets, repository identity and remote synchronization status without pretending local and GitHub APIs have identical capabilities.
+- Local fetch, pull and push are typed operations handled by the paired Local Agent. They use the existing server-side short-lived plan, explicit approval, single-use execution, and post-operation verification lifecycle.
+- Fetch downloads objects and updates remote-tracking refs without changing the checked-out working tree.
+- Pull requires a clean working tree and uses fast-forward-only integration. Divergent histories are rejected; GitIntent does not create merge commits or resolve conflicts.
+- Push publishes only the selected current branch and never force-updates a remote. Non-fast-forward updates are rejected by Git.
+- Remote names and branch names are validated; all Git invocations use fixed argument arrays, never a shell or model-generated command.
+- Remote credentials remain in the user's Git credential helper and are never collected by GitIntent.
+- The local connection UI provides a source ZIP and installation/pairing steps for Node.js, Git and pnpm. It clearly distinguishes the source distribution from a signed standalone installer.
+- Cloud GitHub browsing and cloud file-commit operations remain separate from local working-tree synchronization. Fetch/pull/push are not falsely exposed as GitHub REST operations; a hosted cloud working-tree worker remains a separate deployment capability.
+- Tests cover remote sync planning, clean-tree requirements, fast-forward-only pull, non-force push and verification against a temporary bare remote.
