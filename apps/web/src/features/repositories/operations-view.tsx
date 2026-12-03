@@ -86,7 +86,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
     setNotice(null);
     setPlan(null);
     try {
-      setPlan(await operationRouter.createPlan("local-agent", operation));
+      setPlan(await operationRouter.createPlan({ target: "local-agent", operation }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not prepare the Git operation.");
     } finally {
@@ -99,7 +99,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
     setBusy(true);
     setError(null);
     try {
-      await operationRouter.rejectPlan("local-agent", plan.operation, plan.id);
+      await operationRouter.rejectPlan({ target: "local-agent", operation: plan.operation }, plan.id);
       setPlan(null);
       setNotice("Operation plan rejected. No repository changes were made.");
     } catch (reason) {
@@ -115,7 +115,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
     setError(null);
     setNotice(null);
     try {
-      const result = await operationRouter.executePlan("local-agent", plan.operation, plan.id, true);
+      const result = await operationRouter.executePlan({ target: "local-agent", operation: plan.operation }, plan.id, true);
       setNotice(result.summary);
       setPlan(null);
       onRefresh();
