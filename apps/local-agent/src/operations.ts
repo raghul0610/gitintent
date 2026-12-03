@@ -114,7 +114,7 @@ function normalizeOperation(value: unknown): GitOperation {
       const exists = await runGit(["remote", "get-url", remote], cwd).then(() => true).catch(() => false);
       if (operation.type === "remote-add" && exists) throw new GitIntegrationError("REMOTE_ALREADY_EXISTS", "That remote name is already configured.", 409);
       if (operation.type === "remote-set-url" && !exists) throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404);
-      return { summary: (operation.type === "remote-add" ? "Add remote " : "Update remote URL for ") + remote, risk: "medium", warnings: ["The remote URL is stored in this repository's local Git configuration.", "Only HTTPS and SSH remotes without embedded passwords are accepted."] };
+      return { summary: (operation.type === "remote-add" ? "Add remote " : "Update remote URL for ") + remote + " → " + url, risk: "medium", warnings: ["The remote URL is stored in this repository's local Git configuration.", "Only HTTPS and SSH remotes without embedded passwords are accepted."] };
     }
     case "remote-remove": {
       const remote = requireText(operation.remote, "Remote name", 100);
