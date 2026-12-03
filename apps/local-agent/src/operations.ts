@@ -33,13 +33,14 @@ function runGit(args: string[], cwd: string): Promise<{ stdout: string; stderr: 
 
 async function captureSnapshot(requestedPath: string): Promise<Snapshot> {
   const status = await inspectRepositoryStatus(requestedPath);
-  const [headResult, branchResult, porcelain, stagedDiff, workingDiff, untracked] = await Promise.all([
+  const [headResult, branchResult, porcelain, stagedDiff, workingDiff, untracked, remoteConfig] = await Promise.all([
     runGit(["rev-parse", "--verify", "HEAD"], status.path).catch(() => ({ stdout: "", stderr: "" })),
     runGit(["branch", "--show-current"], status.path),
     runGit(["status", "--porcelain=v1", "--branch", "--untracked-files=all"], status.path),
     runGit(["diff", "--binary", "--no-ext-diff", "--no-textconv", "--cached"], status.path),
     runGit(["diff", "--binary", "--no-ext-diff", "--no-textconv"], status.path),
-    runGit(["ls-files", "--others", "--exclude-standard", "-z"], status.path)
+    runGit(["ls-files", "--others", "--exclude-standard", "-z"], status.path),
+    runGit(["remote", "-v"], status.path)
   ]);
   const untrackedPaths = untracked.stdout.split("\0").filter(Boolean);
   // Hash untracked file contents locally; only the resulting hashes enter the fingerprint.
@@ -51,7 +52,7 @@ async function captureSnapshot(requestedPath: string): Promise<Snapshot> {
   const fingerprint = createHash("sha256").update(status.path).update("\0").update(head ?? "")
     .update("\0").update(branch ?? "").update("\0").update(porcelain.stdout)
     .update("\0").update(stagedDiff.stdout).update("\0").update(workingDiff.stdout)
-    .update("\0").update(untrackedHashes).digest("hex");
+    .update("\0").update(untrackedHashes).update("\0").update(remoteConfig.stdout).digest("hex");
   return { path: status.path, head, branch, fingerprint, status };
 }
 
@@ -89,6 +90,39 @@ function normalizeOperation(value: unknown): GitOperation {
     case "stash-apply":
     case "stash-pop":
     case "stash-drop": return { type: input.type, selector: requireText(input.selector, "Stash selector", 32) };
+    case "remote-add":
+    case "remote-set-url": {
+      const remote = requireText(input.remote, "Remote name", 100);
+      const url = requireText(input.url, "Remote URL", 2048);
+      return { type: input.type, remote, url };
+    }
+    case "remote-remove": {
+      const remote = requireText(input.remote, "Remote name", 100);
+      return { type: "remote-remove", remote };
+    }
+    case "remote-add":
+    case "remote-set-url": {
+      const remote = requireText(operation.remote, "Remote name", 100);
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a valid remote name.", 400);
+      const url = requireText(operation.url, "Remote URL", 2048);
+      let parsed: URL | null = null;
+      try { parsed = new URL(url); } catch { /* SCP-style SSH URL is checked below. */ }
+      const https = parsed?.protocol === "https:" && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+      const ssh = parsed?.protocol === "ssh:" && Boolean(parsed.hostname) && !parsed.password;
+      const scp = /^(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9.-]+:[A-Za-z0-9._/-]+$/.test(url) && !url.startsWith("-");
+      if (!https && !ssh && !scp) throw new GitIntegrationError("INVALID_REMOTE_URL", "Use an HTTPS or SSH Git URL without embedded passwords.", 400);
+      const exists = await runGit(["remote", "get-url", remote], cwd).then(() => true).catch(() => false);
+      if (operation.type === "remote-add" && exists) throw new GitIntegrationError("REMOTE_ALREADY_EXISTS", "That remote name is already configured.", 409);
+      if (operation.type === "remote-set-url" && !exists) throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404);
+      return { summary: (operation.type === "remote-add" ? "Add remote " : "Update remote URL for ") + remote, risk: "medium", warnings: ["The remote URL is stored in this repository's local Git configuration.", "Only HTTPS and SSH remotes without embedded passwords are accepted."] };
+    }
+    case "remote-remove": {
+      const remote = requireText(operation.remote, "Remote name", 100);
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a valid remote name.", 400);
+      try { await runGit(["remote", "get-url", remote], cwd); }
+      catch { throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404); }
+      return { summary: "Remove remote " + remote, risk: "high", warnings: ["Removes the remote URL and its remote-tracking references. Local branches and commits are not deleted.", "Branches tracking this remote will no longer have an upstream."] };
+    }
     case "remote-fetch":
     case "remote-pull":
     case "remote-push": {
@@ -226,6 +260,9 @@ async function executeOperation(stored: StoredPlan): Promise<string> {
     case "stash-apply": await runGit(["stash", "apply", operation.selector], cwd); return "Applied " + operation.selector + ".";
     case "stash-pop": await runGit(["stash", "pop", operation.selector], cwd); return "Applied and removed " + operation.selector + ".";
     case "stash-drop": await runGit(["stash", "drop", operation.selector], cwd); return "Dropped " + operation.selector + ".";
+    case "remote-add": await runGit(["remote", "add", operation.remote, operation.url], cwd); return "Added remote " + operation.remote + ".";
+    case "remote-set-url": await runGit(["remote", "set-url", operation.remote, operation.url], cwd); return "Updated remote " + operation.remote + ".";
+    case "remote-remove": await runGit(["remote", "remove", operation.remote], cwd); return "Removed remote " + operation.remote + ".";
     case "remote-fetch": await runGit(["fetch", "--", operation.remote], cwd); return "Fetched updates from " + operation.remote + ".";
     case "remote-pull": await runGit(["pull", "--ff-only", "--", operation.remote, operation.branch], cwd); return "Fast-forwarded " + operation.branch + " from " + operation.remote + ".";
     case "remote-push": await runGit(["push", "--porcelain", "--", operation.remote, "HEAD:refs/heads/" + operation.branch], cwd); return "Pushed " + operation.branch + " to " + operation.remote + ".";
@@ -250,8 +287,24 @@ async function verifyOperation(stored: StoredPlan, after: Snapshot): Promise<voi
       break;
     }
     case "stash-apply": break;
+    case "remote-add": {
+      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
+      if (configured !== op.url) fail("the remote was not configured with the approved URL.");
+      break;
+    }
+    case "remote-set-url": {
+      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
+      if (configured !== op.url) fail("the remote URL does not match the approved value.");
+      break;
+    }
+    case "remote-remove": {
+      const names = (await runGit(["remote"], after.path)).stdout.split("
+").filter(Boolean);
+      if (names.includes(op.remote)) fail("the remote still exists.");
+      break;
+    }
     case "remote-fetch":
-      await runGit(["remote", "get-url", op.remote], after.path);
+      await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path);
       break;
     case "remote-pull": {
       const fetched = (await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path)).stdout.trim();
