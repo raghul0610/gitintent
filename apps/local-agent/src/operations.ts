@@ -172,6 +172,23 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
       const stashHash = await getStashHash(operation.selector, cwd);
       return { summary: "Permanently drop " + operation.selector, risk: "high", warnings: ["The selected stash entry is removed."], stashHash };
     }
+    case "remote-fetch":
+    case "remote-pull":
+    case "remote-push": {
+      try { await runGit(["remote", "get-url", operation.remote], cwd); }
+      catch { throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured in this repository.", 404); }
+      if (operation.type === "remote-fetch") {
+        return { summary: "Fetch updates from " + operation.remote, risk: "medium", warnings: ["Downloads remote objects and updates remote-tracking refs without changing checked-out files."] };
+      }
+      await runGit(["check-ref-format", "--branch", operation.branch], cwd);
+      if (snapshot.branch !== operation.branch) throw new GitIntegrationError("BRANCH_NOT_CURRENT", "Switch to " + operation.branch + " before preparing this synchronization.", 409);
+      if (operation.type === "remote-pull") {
+        requireClean(snapshot, "pulling remote changes");
+        return { summary: "Fast-forward " + operation.branch + " from " + operation.remote, risk: "high", warnings: ["Pull uses --ff-only. Divergent histories are rejected; GitIntent will not create merge commits or resolve conflicts."] };
+      }
+      if (!snapshot.head) throw new GitIntegrationError("NO_COMMITS_TO_PUSH", "Create a commit before pushing this branch.", 409);
+      return { summary: "Push " + operation.branch + " to " + operation.remote, risk: "high", warnings: ["Only the selected current branch is pushed. Non-fast-forward updates are rejected; force-push is unavailable."] };
+    }
   }
 }
 
@@ -233,6 +250,19 @@ async function verifyOperation(stored: StoredPlan, after: Snapshot): Promise<voi
       break;
     }
     case "stash-apply": break;
+    case "remote-fetch":
+      await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path).catch(() => fail("FETCH_HEAD was not created."));
+      break;
+    case "remote-pull": {
+      const fetched = (await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path)).stdout.trim();
+      if (!after.head || after.head !== fetched) fail("HEAD does not match the fetched fast-forward commit.");
+      break;
+    }
+    case "remote-push": {
+      const remoteHead = (await runGit(["ls-remote", "--heads", op.remote, "refs/heads/" + op.branch], after.path)).stdout.trim().split(/\\s+/)[0];
+      if (!after.head || remoteHead !== after.head) fail("the remote branch does not point to the pushed commit.");
+      break;
+    }
   }
 }
 
