@@ -191,10 +191,18 @@ export interface CloudOperationEvent {
 /** Execution target selected by the repository workspace, never by model output. */
 export type GitExecutionTarget = "local-agent" | "github-cloud";
 
-export interface GitOperationRequest {
-  target: GitExecutionTarget;
-  operation: GitOperation;
+export interface CloudFileCommitOperation {
+  type: "cloud-file-commit";
+  repositoryId: number;
+  branch: string;
+  summary: string;
+  commitMessage: string;
+  files: Array<{ path: string; content: string; expectedSha: string | null }>;
 }
+
+export type GitOperationRequest =
+  | { target: "local-agent"; operation: GitOperation }
+  | { target: "github-cloud"; operation: CloudFileCommitOperation };
 
 export interface RepositoryWorkspaceIdentity {
   id: string;
