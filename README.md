@@ -228,7 +228,7 @@ The connection dialog links to a source ZIP for the current implementation branc
 4. Run `pnpm dev:agent` and keep the terminal open.
 5. Paste the one-time pairing token into GitIntent and select the local working-tree path.
 
-The ZIP is a source distribution, not a signed standalone installer. The agent listens only on `127.0.0.1` and requires the exact configured browser Origin plus the pairing token.
+The ZIP is a source distribution, not a signed standalone installer. The agent listens only on `127.0.0.1` and requires the exact configured browser Origin plus the pairing token. Remote configuration is part of the plan fingerprint; changing a remote invalidates outstanding plans. Fetch verification handles empty remotes, and push verification checks the actual push URL when a separate push URL is configured.
 
 ### Cloud/local capability boundary
 
