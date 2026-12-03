@@ -3,7 +3,7 @@ import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {CloudIntentAssistant} from "./cloud-intent-assistant";
 import {askCloudAssistant} from "./cloud-assistant";
-vi.mock("./cloud-assistant",()=>({askCloudAssistant:vi.fn()}));
+vi.mock("./cloud-assistant",async(importOriginal)=>({...(await importOriginal<typeof import("./cloud-assistant")>()),askCloudAssistant:vi.fn()}));
 const context={repository:"owner/project",branch:"main",defaultBranch:"main",fileCount:24,recentCommits:[{message:"Add login flow",author:"Developer",authoredAt:"2026-12-01T10:00:00Z",sha:"abc123"}]};
 const base={confidence:.9,explanation:"I found the relevant repository area.",clarificationQuestion:null,relevantPaths:[],proposal:null,provider:"rules" as const};
 function setup(){const onNavigate=vi.fn(),onOpenFile=vi.fn(),onSelectCommit=vi.fn().mockReturnValue(true);render(<CloudIntentAssistant repositoryId={123} repositoryName="owner/project" branch="main" onNavigate={onNavigate} onOpenFile={onOpenFile} onSelectCommit={onSelectCommit}/>);return {onNavigate,onOpenFile,onSelectCommit};}
