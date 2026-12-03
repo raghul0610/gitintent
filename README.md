@@ -201,3 +201,34 @@ The Supabase Edge Function runtime also needs its project-provided `SUPABASE_URL
 6. Refresh the page and confirm the installation and connected repositories remain visible.
 
 The current phase provides secure installation association, installation-token-backed repository discovery, and repository selection persistence. It does not yet provide a hosted Git working-tree executor. Operations such as stash, rebase, local merge, and commit still require the separate isolated repository worker; they are not implemented by the GitHub REST API.
+
+
+## Unified cloud and local workspace (Phase 21)
+
+GitIntent exposes separate local and GitHub repository adapters behind shared workspace contracts. The workspace selects the execution target explicitly; assistant/model output cannot choose a backend or create executable Git commands.
+
+### Local remote synchronization
+
+The paired Local Agent supports approval-gated remote operations from **Operations → Remote synchronization**:
+
+- **Fetch** downloads remote objects and refreshes remote-tracking refs without changing checked-out files.
+- **Pull** requires a clean working tree and uses `git pull --ff-only`. Divergent histories are rejected; resolve them manually and prepare a new plan.
+- **Push** publishes only the selected current branch. Git rejects non-fast-forward updates; force-push is not available.
+
+Every operation is previewed, expires after two minutes, is single-use, and is bound to the repository state captured during planning. Execution requires explicit approval and is verified afterward. Git uses the computer's configured credential helper; GitIntent does not collect remote credentials.
+
+### Install and pair the Local Agent
+
+The connection dialog links to a source ZIP for the current implementation branch and explains the setup requirements:
+
+1. Install Node.js 20+, Git, and pnpm 9.
+2. Extract the source ZIP and open a terminal at the repository root.
+3. Run `pnpm install`.
+4. Run `pnpm dev:agent` and keep the terminal open.
+5. Paste the one-time pairing token into GitIntent and select the local working-tree path.
+
+The ZIP is a source distribution, not a signed standalone installer. The agent listens only on `127.0.0.1` and requires the exact configured browser Origin plus the pairing token.
+
+### Cloud/local capability boundary
+
+The GitHub cloud workspace continues to use authenticated Supabase Edge Function requests and GitHub App installation permissions. Cloud file commits use their own repository/branch/file-SHA-bound plan and approval flow. Local fetch/pull/push are intentionally not routed through GitHub REST: they require a local working tree and the user's configured Git transport credentials. A hosted cloud Git worker is not implied by this phase.
