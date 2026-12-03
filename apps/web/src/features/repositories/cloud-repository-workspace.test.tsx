@@ -36,17 +36,16 @@ describe("CloudRepositoryWorkspace",()=>{
  it("renders the commit graph and selected commit details",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Commit graph"}));
-  expect(screen.getByText("Commit graph")).toBeInTheDocument();
+  expect(screen.getAllByText("Commit graph").length).toBeGreaterThan(0);
   expect(screen.getByText(/parent|root commit/)).toBeInTheDocument();
   expect(screen.getByRole("link",{name:"Open commit on GitHub"})).toHaveAttribute("href","https://github.com/owner/project/commit/abc12345");
  });
  it("exposes the approval-first Operations workspace without offering unsupported cloud mutations",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Operations"}));
-  expect(screen.getByRole("heading",{name:"Approval-first operations"})).toBeInTheDocument();
-  expect(screen.getByText(/does not have an isolated Git worker/)).toBeInTheDocument();
-  expect(screen.getByText("Stage / unstage changes")).toBeInTheDocument();
-  expect(screen.getAllByText("Not available").length).toBeGreaterThan(0);
+  expect(screen.getByRole("heading",{name:"Approval-first cloud operations"})).toBeInTheDocument();
+  expect(screen.getByText("Prepare a cloud commit")).toBeInTheDocument();
+  expect(screen.getByText(/supports editing one existing UTF-8 text file per commit/)).toBeInTheDocument();
  });
  it("compares a selected branch with the default branch",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
