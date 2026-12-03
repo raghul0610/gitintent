@@ -54,7 +54,7 @@ export function LocalIntentAssistant({
         provider, model: model.trim(),
         ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {})
       });
-      setHasSavedKey(Boolean(config.hasApiKey));
+      setHasSavedKey(provider === "openrouter" ? Boolean(apiKey.trim() || hasSavedKey) : false);
       setApiKey("");
       setSettingsMessage("AI settings saved on the Local Agent.");
     } catch (reason) {
