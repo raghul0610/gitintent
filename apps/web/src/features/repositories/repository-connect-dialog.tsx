@@ -97,8 +97,8 @@ export function RepositoryConnectDialog({
           <ol className="mt-3 list-decimal space-y-1 pl-4 text-[11px] leading-5 text-ink-secondary">
             <li>Install Node.js 20+, Git and pnpm 9 (Corepack is recommended).</li>
             <li>Extract the ZIP and open a terminal in the extracted GitIntent folder.</li>
-            <li>Run <code className="font-mono text-ink">pnpm install</code>, then <code className="font-mono text-ink">pnpm dev:agent</code>.</li>
-            <li>Keep the terminal running and paste the one-time pairing token below.</li>
+            <li>Run <code className="font-mono text-ink">powershell -ExecutionPolicy Bypass -File .\\scripts\\install-local-agent.ps1</code>.</li>\n            <li>Start it with <code className="font-mono text-ink">pnpm dev:agent</code> and keep the terminal open.</li>
+            <li>Paste the one-time pairing token shown in the terminal below.</li>
           </ol>
           <p className="mt-2 text-[10px] text-ink-muted">This is a source distribution, not a signed standalone installer. The agent binds to 127.0.0.1 and does not expose your repository over the network.</p>
         </div>
