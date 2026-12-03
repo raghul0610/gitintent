@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Surface } from "../../components/ui";
 import { getCloudFile } from "./github-cloud-workspace";
-import { generateCloudFileEdit, type CloudOperationPlan } from "./cloud-operations";\nimport { createGitOperationRouter } from "./operation-router";
+import { generateCloudFileEdit, type CloudOperationPlan } from "./cloud-operations";
+import { createGitOperationRouter } from "./operation-router";
 
 export function CloudOperationComposer({ repository, branch, onCompleted }: {
   repository: ConnectedRepository; branch: string; onCompleted: () => void;
@@ -17,7 +18,16 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
   const [model, setModel] = useState("gpt-4o-mini");
   const [original, setOriginal] = useState("");
   const [expectedSha, setExpectedSha] = useState<string | null>(null);
-  const [plan, setPlan] = useState<CloudOperationPlan | null>(null);\n  const operationRouter = createGitOperationRouter({});\n\n  function cloudRequest() {\n    return { target: "github-cloud" as const, operation: {\n      type: "cloud-file-commit" as const, repositoryId: repository.github_repository_id, branch,\n      summary: summary.trim(), commitMessage: commitMessage.trim(),\n      files: [{ path: path.trim(), content, expectedSha }]\n    } };\n  }
+  const [plan, setPlan] = useState<CloudOperationPlan | null>(null);
+  const operationRouter = createGitOperationRouter({});
+
+  function cloudRequest() {
+    return { target: "github-cloud" as const, operation: {
+      type: "cloud-file-commit" as const, repositoryId: repository.github_repository_id, branch,
+      summary: summary.trim(), commitMessage: commitMessage.trim(),
+      files: [{ path: path.trim(), content, expectedSha }]
+    } };
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
