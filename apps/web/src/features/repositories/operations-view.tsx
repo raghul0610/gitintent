@@ -7,7 +7,7 @@ import {
   fetchRepositoryBranches,
   fetchRepositoryStashes,
   rejectRepositoryOperationPlan
-} from "./local-agent-client";
+} from "./local-agent-client";\nimport { createGitOperationRouter } from "./operation-router";
 
 interface OperationsViewProps {
   path: string;
@@ -27,7 +27,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
   const [plan, setPlan] = useState<GitOperationPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);\n  const operationRouter = createGitOperationRouter({\n    "local-agent": {\n      createPlan: operation => createRepositoryOperationPlan(path, token, operation),\n      executePlan: (planId, approved) => executeRepositoryOperation(path, token, planId, approved),\n      rejectPlan: planId => rejectRepositoryOperationPlan(path, token, planId)\n    }\n  });
 
   async function refreshLists() {
     const [nextBranches, nextStashes] = await Promise.all([
@@ -67,7 +67,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
     setNotice(null);
     setPlan(null);
     try {
-      setPlan(await createRepositoryOperationPlan(path, token, operation));
+      setPlan(await operationRouter.createPlan("local-agent", operation));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not prepare the Git operation.");
     } finally {
@@ -80,7 +80,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
     setBusy(true);
     setError(null);
     try {
-      await rejectRepositoryOperationPlan(path, token, plan.id);
+      await operationRouter.rejectPlan("local-agent", plan.operation, plan.id);
       setPlan(null);
       setNotice("Operation plan rejected. No repository changes were made.");
     } catch (reason) {
@@ -96,7 +96,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
     setError(null);
     setNotice(null);
     try {
-      const result = await executeRepositoryOperation(path, token, plan.id, true);
+      const result = await operationRouter.executePlan("local-agent", plan.operation, plan.id, true);
       setNotice(result.summary);
       setPlan(null);
       onRefresh();
