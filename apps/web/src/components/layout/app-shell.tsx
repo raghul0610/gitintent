@@ -159,7 +159,7 @@ export function AppShell() {
         </main>
       ) : mode === "local" && localRepository && localToken ? (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3 sm:p-4 lg:p-5">
-          <LocalRepositoryWorkspace repository={localRepository} agentToken={localToken} onDisconnect={disconnectLocal} />
+          <LocalRepositoryWorkspace repository={localRepository} agentToken={localToken} onDisconnect={disconnectLocal} cloudRepository={repository} onOpenCloudRepository={() => switchMode("cloud")} />
         </main>
       ) : mode === "cloud" && selecting ? (
         <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
