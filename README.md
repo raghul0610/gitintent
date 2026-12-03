@@ -209,8 +209,9 @@ GitIntent exposes separate local and GitHub repository adapters behind shared wo
 
 ### Local remote synchronization
 
-The paired Local Agent supports approval-gated remote operations from **Operations → Remote synchronization**:
+Manage remotes and synchronize them from **Operations → Remote synchronization**. Adding, changing and removing remotes also requires an approved plan. Remote URLs are limited to HTTPS/SSH forms without embedded passwords, and the approval preview displays a credential-redacted destination.
 
+- **Add / update / remove remote** changes the repository's remote configuration only after approval. Changing remote configuration invalidates any outstanding operation plans.
 - **Fetch** downloads remote objects and refreshes remote-tracking refs without changing checked-out files.
 - **Pull** requires a clean working tree and uses `git pull --ff-only`. Divergent histories are rejected; resolve them manually and prepare a new plan.
 - **Push** publishes only the selected current branch. Git rejects non-fast-forward updates; force-push is not available.
