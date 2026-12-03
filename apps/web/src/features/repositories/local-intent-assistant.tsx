@@ -1,0 +1,166 @@
+import { useState } from "react";
+import type { IntentDestination, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
+import { Badge, Button, Icon, Surface } from "../../components/ui";
+import { interpretRepositoryIntent, getAIProviderSettings, saveAIProviderSettings, clearAIProviderSettings } from "./local-agent-client";
+
+type Message = { id: string; role: "user" | "assistant"; text: string };
+
+const destinations: Record<string, IntentDestination> = {
+  overview: "overview", changes: "changes", branches: "branches", history: "history",
+  stashes: "stashes", remotes: "remotes", tags: "tags", operations: "operations"
+};
+
+export function LocalIntentAssistant({
+  repository, token, onNavigate
+}: {
+  repository: RepositoryStatus;
+  token: string;
+  onNavigate: (section: IntentDestination) => void;
+}) {
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([{
+    id: "welcome", role: "assistant",
+    text: `I'm connected to ${repository.name}. I can inspect this local repository, explain its changes, and guide you to supported Git operations. Your files stay on this computer.`
+  }]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [provider, setProvider] = useState<"openrouter" | "ollama">("openrouter");
+  const [model, setModel] = useState("openai/gpt-4o-mini");
+  const [apiKey, setApiKey] = useState("");
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
+  const [hasSavedKey, setHasSavedKey] = useState(false);
+
+  async function openSettings() {
+    setSettingsOpen(value => !value);
+    setSettingsMessage(null);
+    try {
+      const config = await getAIProviderSettings(token);
+      if (config.provider) setProvider(config.provider);
+      if (config.model) setModel(config.model);
+      setHasSavedKey(Boolean(config.hasApiKey));
+    } catch (reason) {
+      setSettingsMessage(reason instanceof Error ? reason.message : "Could not load AI settings.");
+    }
+  }
+
+  async function saveSettings() {
+    setSettingsBusy(true);
+    setSettingsMessage(null);
+    try {
+      const config = await saveAIProviderSettings(token, {
+        provider, model: model.trim(),
+        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {})
+      });
+      setHasSavedKey(Boolean(config.hasApiKey));
+      setApiKey("");
+      setSettingsMessage("AI settings saved on the Local Agent.");
+    } catch (reason) {
+      setSettingsMessage(reason instanceof Error ? reason.message : "Could not save AI settings.");
+    } finally { setSettingsBusy(false); }
+  }
+
+  async function clearSettings() {
+    setSettingsBusy(true);
+    try {
+      await clearAIProviderSettings(token);
+      setHasSavedKey(false);
+      setApiKey("");
+      setSettingsMessage("Saved AI configuration cleared.");
+    } catch (reason) {
+      setSettingsMessage(reason instanceof Error ? reason.message : "Could not clear AI settings.");
+    } finally { setSettingsBusy(false); }
+  }
+
+  async function send(text = input) {
+    const request = text.trim();
+    if (!request || busy) return;
+    setInput("");
+    setError(null);
+    setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
+    setBusy(true);
+    try {
+      const intent: InterpretedIntent = await interpretRepositoryIntent(request, token);
+      let answer = intent.explanation;
+      if (intent.kind === "clarification") {
+        answer = intent.clarificationQuestion ?? "Could you clarify what you want to do?";
+      } else if (intent.kind === "information" && intent.capability === "working-tree-changes") {
+        answer = `I inspected the current local status: ${repository.counts.total} changed file(s), ${repository.counts.staged} staged, ${repository.counts.unstaged} unstaged, and ${repository.counts.untracked} untracked. Open Changes to inspect each diff.`;
+      } else if (intent.kind === "information" && intent.capability === "repository-overview") {
+        answer = `Branch: ${repository.branch ?? "detached HEAD"}\nHEAD: ${repository.head ?? "no commits"}\nWorking tree: ${repository.isClean ? "clean" : `${repository.counts.total} changed file(s)`}\nUpstream: ${repository.ahead} ahead, ${repository.behind} behind.`;
+      } else if (intent.kind === "operation-request") {
+        answer = "I recognized this as a request to change Git state. I have not changed anything. Open Operations to prepare a validated plan, review its impact, and explicitly approve it.";
+      } else if (intent.kind === "unsupported") {
+        answer = "That request is not supported by the current Local Agent capabilities. No files or Git state were changed.";
+      } else if (intent.destination && destinations[intent.destination]) {
+        answer += ` I'll open the ${intent.destination} section.`;
+      }
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: answer }]);
+      if (intent.destination && destinations[intent.destination]) onNavigate(intent.destination);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "The Local Agent could not interpret that request.";
+      setError(message);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: message }]);
+    } finally { setBusy(false); }
+  }
+
+  const suggestions = [
+    "How many unstaged changes do I have?",
+    "Explain my working tree status",
+    "Show my recent commits",
+    "Review my local changes"
+  ];
+
+  return (
+    <Surface className="flex min-h-[28rem] min-w-0 flex-col overflow-hidden xl:sticky xl:top-0 xl:h-full">
+      <header className="flex items-center justify-between border-b border-line p-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/10 text-accent"><Icon name="sparkles" size="sm" /></span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">Intent Assistant</h2>
+            <p className="text-[10px] text-ink-muted">Local repository · {repository.name}</p>
+          </div>
+        </div>
+        <Button size="sm" variant="ghost" onClick={() => void openSettings()} aria-label="AI settings"><Icon name="settings" size="sm" /></Button>
+      </header>
+
+      {settingsOpen ? (
+        <div className="grid gap-2 border-b border-line bg-canvas p-3">
+          <p className="text-xs font-semibold">Assistant model</p>
+          <select value={provider} onChange={event => setProvider(event.target.value as "openrouter" | "ollama")} className="rounded-lg border border-line bg-surface px-2 py-2 text-xs">
+            <option value="openrouter">OpenRouter (API key)</option><option value="ollama">Ollama (local)</option>
+          </select>
+          <input value={model} onChange={event => setModel(event.target.value)} placeholder={provider === "ollama" ? "qwen2.5-coder:7b" : "openai/gpt-4o-mini"} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs" />
+          {provider === "openrouter" ? <input type="password" autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} placeholder={hasSavedKey ? "Key saved; leave blank to keep it" : "OpenRouter API key"} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs" /> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={settingsBusy || !model.trim()} loading={settingsBusy} onClick={() => void saveSettings()}>Save settings</Button>
+            {hasSavedKey || provider === "ollama" ? <Button size="sm" variant="outline" disabled={settingsBusy} onClick={() => void clearSettings()}>Clear</Button> : null}
+          </div>
+          {settingsMessage ? <p role="status" className="text-[10px] text-ink-muted">{settingsMessage}</p> : null}
+          <p className="text-[10px] leading-4 text-ink-muted">OpenRouter keys are held by the Local Agent process for this session. Ollama runs on your computer and needs no cloud API key.</p>
+        </div>
+      ) : null}
+
+      <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
+        {messages.map(message => (
+          <div key={message.id} className={message.role === "user" ? "ml-5 rounded-xl bg-accent/10 p-3" : "mr-2 rounded-xl border border-line bg-canvas p-3"}>
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{message.role === "user" ? "You" : "GitIntent"}</p>
+            <p className="whitespace-pre-wrap text-xs leading-5 text-ink-secondary">{message.text}</p>
+          </div>
+        ))}
+        {busy ? <p className="text-xs text-ink-muted">Understanding your request…</p> : null}
+        {messages.length === 1 ? <div className="grid gap-2 pt-2">{suggestions.map(suggestion => <button key={suggestion} onClick={() => void send(suggestion)} className="rounded-lg border border-line px-3 py-2 text-left text-[11px] text-ink-secondary hover:bg-surface-hover">{suggestion}</button>)}</div> : null}
+      </div>
+
+      {error ? <p role="alert" className="px-3 pb-2 text-xs text-danger">{error}</p> : null}
+      <form className="border-t border-line p-3" onSubmit={event => { event.preventDefault(); void send(); }}>
+        <textarea value={input} onChange={event => setInput(event.target.value)} rows={3} maxLength={4000} placeholder="Tell GitIntent what you want to do…" className="w-full resize-y rounded-lg border border-line bg-canvas px-3 py-2 text-xs outline-none focus:border-accent" />
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="text-[10px] text-ink-muted"><Badge tone="success">Local context</Badge> Changes require approval</span>
+          <Button size="sm" type="submit" disabled={busy || !input.trim()} loading={busy}><Icon name="send" size="sm" /> Send</Button>
+        </div>
+      </form>
+    </Surface>
+  );
+}
