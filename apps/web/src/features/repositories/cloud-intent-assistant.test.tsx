@@ -3,7 +3,7 @@ import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {CloudIntentAssistant} from "./cloud-intent-assistant";
 import {askCloudAssistant} from "./cloud-assistant";
-vi.mock("./cloud-assistant",async(importOriginal)=>({...(await importOriginal<typeof import("./cloud-assistant")>()),askCloudAssistant:vi.fn()}));
+vi.mock("./cloud-assistant",async(importOriginal)=>({...(await importOriginal<typeof import("./cloud-assistant")>()),askCloudAssistant:vi.fn(),getProviderCredentialStatus:vi.fn().mockResolvedValue({credential:null,encryptionConfigured:false})}));
 const context={repository:"owner/project",branch:"main",defaultBranch:"main",fileCount:24,recentCommits:[{message:"Add login flow",author:"Developer",authoredAt:"2026-12-01T10:00:00Z",sha:"abc123"}]};
 const base={confidence:.9,explanation:"I found the relevant repository area.",clarificationQuestion:null,relevantPaths:[],proposal:null,provider:"rules" as const};
 function setup(){const onNavigate=vi.fn(),onOpenFile=vi.fn(),onSelectCommit=vi.fn().mockReturnValue(true);render(<CloudIntentAssistant repositoryId={123} repositoryName="owner/project" branch="main" onNavigate={onNavigate} onOpenFile={onOpenFile} onSelectCommit={onSelectCommit}/>);return {onNavigate,onOpenFile,onSelectCommit};}
@@ -12,9 +12,11 @@ describe("CloudIntentAssistant",()=>{
  it("routes a repository question to the matching workspace",async()=>{
   vi.mocked(askCloudAssistant).mockResolvedValueOnce({context,intent:{...base,kind:"navigation",destination:"history"}});
   const {onNavigate}=setup();
+  fireEvent.click(screen.getByRole("button",{name:"Assistant settings"}));
   fireEvent.change(screen.getByLabelText("Model provider"),{target:{value:"openai"}});
   fireEvent.change(screen.getByLabelText("Provider API key"),{target:{value:"sk-proj-abcdefghijklmnopqrstuvwxyz123456"}});
   fireEvent.change(screen.getByLabelText("Model ID"),{target:{value:"gpt-4o-mini"}});
+  fireEvent.click(screen.getByRole("button",{name:"Back to chat"}));
   fireEvent.change(screen.getByLabelText("Ask about this repository"),{target:{value:"show recent commits"}});
   fireEvent.click(screen.getByRole("button",{name:"Send message"}));
   await waitFor(()=>expect(onNavigate).toHaveBeenCalledWith("history"));
