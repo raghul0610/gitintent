@@ -89,6 +89,15 @@ function normalizeOperation(value: unknown): GitOperation {
     case "stash-apply":
     case "stash-pop":
     case "stash-drop": return { type: input.type, selector: requireText(input.selector, "Stash selector", 32) };
+    case "remote-fetch":
+    case "remote-pull":
+    case "remote-push": {
+      const remote = requireText(input.remote, "Remote name", 100);
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a configured remote name.", 400);
+      if (input.type === "remote-fetch") return { type: "remote-fetch", remote };
+      const branch = requireText(input.branch, "Branch name", 240);
+      return { type: input.type, remote, branch };
+    }
     default: throw new GitIntegrationError("UNSUPPORTED_OPERATION", "This Git operation is not supported in Phase 5.", 400);
   }
 }
@@ -200,6 +209,9 @@ async function executeOperation(stored: StoredPlan): Promise<string> {
     case "stash-apply": await runGit(["stash", "apply", operation.selector], cwd); return "Applied " + operation.selector + ".";
     case "stash-pop": await runGit(["stash", "pop", operation.selector], cwd); return "Applied and removed " + operation.selector + ".";
     case "stash-drop": await runGit(["stash", "drop", operation.selector], cwd); return "Dropped " + operation.selector + ".";
+    case "remote-fetch": await runGit(["fetch", "--", operation.remote], cwd); return "Fetched updates from " + operation.remote + ".";
+    case "remote-pull": await runGit(["pull", "--ff-only", "--", operation.remote, operation.branch], cwd); return "Fast-forwarded " + operation.branch + " from " + operation.remote + ".";
+    case "remote-push": await runGit(["push", "--porcelain", "--", operation.remote, "HEAD:refs/heads/" + operation.branch], cwd); return "Pushed " + operation.branch + " to " + operation.remote + ".";
   }
 }
 
