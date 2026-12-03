@@ -70,6 +70,9 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
     setBusy(true); setError(null); setNotice(null);
     try {
       const result = await approveCloudOperation(plan.id);
+      if (!result.commit?.sha || !result.commit.branch || !result.commit.url) {
+        throw new Error("The operation completed without a verified commit response. Refresh the repository before retrying.");
+      }
       setNotice(`Commit ${result.commit.sha.slice(0, 7)} created on ${result.commit.branch}. ${result.commit.url}`);
       setPlan(null); setOriginal(""); setContent(""); setExpectedSha(null); setPath(""); setSummary(""); setCommitMessage("");
       onCompleted();
