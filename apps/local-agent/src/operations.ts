@@ -310,17 +310,23 @@ async function verifyOperation(stored: StoredPlan, after: Snapshot): Promise<voi
       if (names.includes(op.remote)) fail("the remote still exists.");
       break;
     }
-    case "remote-fetch":
-      await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path);
+    case "remote-fetch": {
+      const fetchedHead = await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path).catch(() => null);
+      if (!fetchedHead) {
+        const advertisedBranches = (await runGit(["ls-remote", "--heads", op.remote], after.path)).stdout.trim();
+        if (advertisedBranches) fail("the remote advertises branches but FETCH_HEAD was not updated.");
+      }
       break;
+    }
     case "remote-pull": {
       const fetched = (await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path)).stdout.trim();
       if (!after.head || after.head !== fetched) fail("HEAD does not match the fetched fast-forward commit.");
       break;
     }
     case "remote-push": {
-      const remoteHead = (await runGit(["ls-remote", "--heads", op.remote, "refs/heads/" + op.branch], after.path)).stdout.trim().split("\t")[0];
-      if (!after.head || remoteHead !== after.head) fail("the remote branch does not point to the pushed commit.");
+      const pushUrl = (await runGit(["remote", "get-url", "--push", op.remote], after.path)).stdout.trim();
+      const remoteHead = (await runGit(["ls-remote", "--heads", pushUrl, "refs/heads/" + op.branch], after.path)).stdout.trim().split("\t")[0];
+      if (!after.head || remoteHead !== after.head) fail("the remote push destination branch does not point to the pushed commit.");
       break;
     }
   }
