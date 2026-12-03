@@ -4,9 +4,9 @@ import { Badge, Button, Icon, Surface } from "../../components/ui";
 import { RepositoryWorkspace } from "./repository-workspace";
 import { refreshLocalRepository } from "./local-agent-client";
 
-type LocalSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "pull";
+type LocalSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
 
-const sections: Array<{ id: LocalSection; label: string; icon: "folder" | "fileDiff" | "branch" | "history" | "archive" | "pull" | "tag" | "settings" | "pull" }> = [
+const sections: Array<{ id: LocalSection; label: string; icon: "folder" | "fileDiff" | "branch" | "history" | "archive" | "pull" | "tag" | "settings" }> = [
   { id: "overview", label: "Overview", icon: "folder" },
   { id: "changes", label: "Changes", icon: "fileDiff" },
   { id: "branches", label: "Branches", icon: "branch" },
@@ -14,8 +14,7 @@ const sections: Array<{ id: LocalSection; label: string; icon: "folder" | "fileD
   { id: "stashes", label: "Stashes", icon: "archive" },
   { id: "remotes", label: "Remotes", icon: "pull" },
   { id: "tags", label: "Tags", icon: "tag" },
-  { id: "operations", label: "Operations", icon: "settings" },
-  { id: "pull", label: "GitHub", icon: "pull" }
+  { id: "operations", label: "Operations", icon: "settings" }
 ];
 
 interface LocalRepositoryWorkspaceProps {
@@ -45,8 +44,6 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
       setRefreshing(false);
     }
   }, [repository.path, agentToken]);
-
-  const githubDestination: IntentDestination | null = section === "pull" ? "pull-requests" : null;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden">
