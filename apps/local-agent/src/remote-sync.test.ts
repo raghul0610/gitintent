@@ -87,4 +87,29 @@ describe("approval-gated remote synchronization", () => {
     await expect(planRepositoryOperation(repositoryPath, { type: "remote-fetch", remote: "--upload-pack=evil" }))
       .rejects.toMatchObject({ code: "INVALID_REMOTE_NAME" });
   });
+  it("adds an approved HTTPS remote and verifies its configured URL", async () => {
+    await approve({ type: "remote-add", remote: "backup", url: "https://github.com/example/repository.git" });
+    expect(git(["remote", "get-url", "backup"])).toBe("https://github.com/example/repository.git");
+  });
+
+  it("rejects remote URLs with embedded credentials or unsafe protocols", async () => {
+    await expect(planRepositoryOperation(repositoryPath, { type: "remote-add", remote: "backup", url: "https://user:token@example.com/repo.git" }))
+      .rejects.toMatchObject({ code: "INVALID_REMOTE_URL" });
+    await expect(planRepositoryOperation(repositoryPath, { type: "remote-add", remote: "backup", url: "ext::sh -c whoami" }))
+      .rejects.toMatchObject({ code: "INVALID_REMOTE_URL" });
+  });
+
+  it("removes a remote only after approval", async () => {
+    await approve({ type: "remote-remove", remote: "origin" });
+    expect(git(["remote"])).toBe("");
+    expect(git(["rev-parse", "HEAD"])).toBeTruthy();
+  });
+
+  it("invalidates a pending plan when remote configuration changes", async () => {
+    const plan = await planRepositoryOperation(repositoryPath, { type: "remote-add", remote: "backup", url: "https://github.com/example/repository.git" });
+    git(["remote", "add", "backup", "https://github.com/other/repository.git"]);
+    await expect(executeRepositoryOperation(repositoryPath, plan.id, true))
+      .rejects.toMatchObject({ code: "REPOSITORY_STATE_CHANGED" });
+  });
+
 });
