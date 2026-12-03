@@ -6,8 +6,10 @@ import {
   executeRepositoryOperation,
   fetchRepositoryBranches,
   fetchRepositoryStashes,
+  fetchRepositoryRemotes,
   rejectRepositoryOperationPlan
-} from "./local-agent-client";\nimport { createGitOperationRouter } from "./operation-router";
+} from "./local-agent-client";
+import { createGitOperationRouter } from "./operation-router";
 
 interface OperationsViewProps {
   path: string;
@@ -17,7 +19,10 @@ interface OperationsViewProps {
 
 export function OperationsView({ path, token, onRefresh }: OperationsViewProps) {
   const [branches, setBranches] = useState<GitBranch[]>([]);
-  const [stashes, setStashes] = useState<GitStash[]>([]);\n  const [remotes, setRemotes] = useState<GitRemote[]>([]);\n  const [remoteName, setRemoteName] = useState("origin");\n  const [syncBranch, setSyncBranch] = useState("");
+  const [stashes, setStashes] = useState<GitStash[]>([]);
+  const [remotes, setRemotes] = useState<GitRemote[]>([]);
+  const [remoteName, setRemoteName] = useState("origin");
+  const [syncBranch, setSyncBranch] = useState("");
   const [branchName, setBranchName] = useState("");
   const [baseBranch, setBaseBranch] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("");
@@ -27,15 +32,26 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
   const [plan, setPlan] = useState<GitOperationPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);\n  const operationRouter = createGitOperationRouter({\n    "local-agent": {\n      createPlan: operation => createRepositoryOperationPlan(path, token, operation),\n      executePlan: (planId, approved) => executeRepositoryOperation(path, token, planId, approved),\n      rejectPlan: planId => rejectRepositoryOperationPlan(path, token, planId)\n    }\n  });
+  const [notice, setNotice] = useState<string | null>(null);
+  const operationRouter = createGitOperationRouter({
+    "local-agent": {
+      createPlan: operation => createRepositoryOperationPlan(path, token, operation),
+      executePlan: (planId, approved) => executeRepositoryOperation(path, token, planId, approved),
+      rejectPlan: planId => rejectRepositoryOperationPlan(path, token, planId)
+    }
+  });
 
   async function refreshLists() {
-    const [nextBranches, nextStashes] = await Promise.all([
+    const [nextBranches, nextStashes, nextRemotes] = await Promise.all([
       fetchRepositoryBranches(path, token),
-      fetchRepositoryStashes(path, token)
+      fetchRepositoryStashes(path, token),
+      fetchRepositoryRemotes(path, token)
     ]);
     setBranches(nextBranches.filter((branch) => branch.kind === "local"));
-    setStashes(nextStashes);\n    setRemotes(nextRemotes);\n    setRemoteName(current => current && nextRemotes.some(remote => remote.name === current) ? current : nextRemotes[0]?.name ?? "");\n    setSyncBranch(current => current && nextBranches.some(branch => branch.kind === "local" && branch.name === current) ? current : nextBranches.find(branch => branch.kind === "local" && branch.current)?.name ?? "");
+    setStashes(nextStashes);
+    setRemotes(nextRemotes);
+    setRemoteName(current => current && nextRemotes.some(remote => remote.name === current) ? current : nextRemotes[0]?.name ?? "");
+    setSyncBranch(current => current && nextBranches.some(branch => branch.kind === "local" && branch.name === current) ? current : nextBranches.find(branch => branch.kind === "local" && branch.current)?.name ?? "");
     setSelectedBranch((current) => current && nextBranches.some((branch) => branch.kind === "local" && branch.name === current)
       ? current
       : nextBranches.find((branch) => branch.kind === "local" && !branch.current)?.name ?? "");
@@ -46,12 +62,15 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchRepositoryBranches(path, token), fetchRepositoryStashes(path, token)])
-      .then(([nextBranches, nextStashes]) => {
+    Promise.all([fetchRepositoryBranches(path, token), fetchRepositoryStashes(path, token), fetchRepositoryRemotes(path, token)])
+      .then(([nextBranches, nextStashes, nextRemotes]) => {
         if (!active) return;
         const localBranches = nextBranches.filter((branch) => branch.kind === "local");
         setBranches(localBranches);
         setStashes(nextStashes);
+        setRemotes(nextRemotes);
+        setRemoteName(nextRemotes[0]?.name ?? "");
+        setSyncBranch(localBranches.find(branch => branch.current)?.name ?? "");
         setSelectedBranch(localBranches.find((branch) => !branch.current)?.name ?? "");
         setSelectedStash(nextStashes[0]?.selector ?? "");
       })
@@ -330,9 +349,9 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
           <div><label htmlFor="gitintent-sync-branch" className="mb-1 block text-xs font-medium text-ink-secondary">Current local branch</label><select id="gitintent-sync-branch" value={syncBranch} onChange={event=>setSyncBranch(event.target.value)} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm">{branches.map(branch=><option key={branch.name} value={branch.name}>{branch.name}{branch.current?" (current)":""}</option>)}</select></div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={busy||!remoteName} onClick={()=>void requestPlan({type:"remote-fetch",remote:remoteName})}><Icon name="download" size="sm"/> Prepare fetch</Button>
+          <Button size="sm" variant="outline" disabled={busy||!remoteName} onClick={()=>void requestPlan({type:"remote-fetch",remote:remoteName})}><Icon name="pull" size="sm"/> Prepare fetch</Button>
           <Button size="sm" variant="outline" disabled={busy||!remoteName||!syncBranch} onClick={()=>void requestPlan({type:"remote-pull",remote:remoteName,branch:syncBranch})}><Icon name="refresh" size="sm"/> Prepare pull</Button>
-          <Button size="sm" variant="outline" disabled={busy||!remoteName||!syncBranch} onClick={()=>void requestPlan({type:"remote-push",remote:remoteName,branch:syncBranch})}><Icon name="upload" size="sm"/> Prepare push</Button>
+          <Button size="sm" variant="outline" disabled={busy||!remoteName||!syncBranch} onClick={()=>void requestPlan({type:"remote-push",remote:remoteName,branch:syncBranch})}><Icon name="pull" size="sm"/> Prepare push</Button>
         </div>
         {!remotes.length?<p className="mt-3 text-xs text-warning">No Git remote is configured. Add a remote before synchronizing.</p>:null}
         <p className="mt-3 text-[11px] leading-5 text-ink-muted">Pull is fast-forward-only and requires a clean working tree. Push never force-updates a remote branch. Git uses the computer's configured credential helper; GitIntent does not collect remote credentials.</p>
