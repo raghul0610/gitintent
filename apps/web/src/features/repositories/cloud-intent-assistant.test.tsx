@@ -20,7 +20,7 @@ describe("CloudIntentAssistant",()=>{
   fireEvent.change(screen.getByLabelText("Ask about this repository"),{target:{value:"show recent commits"}});
   fireEvent.click(screen.getByRole("button",{name:"Send message"}));
   await waitFor(()=>expect(onNavigate).toHaveBeenCalledWith("history"));
-  expect(askCloudAssistant).toHaveBeenCalledWith(123,"main","show recent commits","openai","sk-proj-abcdefghijklmnopqrstuvwxyz123456","gpt-4o-mini");
+  expect(askCloudAssistant).toHaveBeenCalledWith(123,"main","show recent commits","openai","sk-proj-abcdefghijklmnopqrstuvwxyz123456","gpt-4o-mini",[]);
   expect(await screen.findByText("Repository context used")).toBeInTheDocument();
  });
  it("shows an operation proposal without executing it and opens suggested files",async()=>{
@@ -29,7 +29,7 @@ describe("CloudIntentAssistant",()=>{
   fireEvent.change(screen.getByLabelText("Ask about this repository"),{target:{value:"fix login"}});
   fireEvent.click(screen.getByRole("button",{name:"Send message"}));
   expect(await screen.findByText("Proposed plan")).toBeInTheDocument();
-  expect(screen.getByText("Not executable")).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Confirm operation"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"src/auth/login.ts"}));
   expect(onOpenFile).toHaveBeenCalledWith("src/auth/login.ts");
   expect(onNavigate).not.toHaveBeenCalled();
