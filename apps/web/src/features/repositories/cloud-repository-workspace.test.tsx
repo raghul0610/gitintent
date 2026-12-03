@@ -5,7 +5,8 @@ import type {ConnectedRepository} from "../auth/connected-repositories";
 import {CloudRepositoryWorkspace} from "./cloud-repository-workspace";
 import {getCloudBranches,getCloudCommits,getCloudFile,getCloudPullRequests,getCloudTree,compareCloudBranches} from "./github-cloud-workspace";
 vi.mock("../../components/layout/operation-activity-bar",()=>({OperationActivityBar:()=>null}));
-vi.mock("./github-cloud-workspace",()=>({
+vi.mock("./github-cloud-workspace",async(importOriginal)=>({
+ ...(await importOriginal<typeof import("./github-cloud-workspace")>()),
  getCloudBranches:vi.fn(),getCloudCommits:vi.fn(),getCloudFile:vi.fn(),getCloudPullRequests:vi.fn(),getCloudTree:vi.fn(),compareCloudBranches:vi.fn()
 }));
 const repository:ConnectedRepository={id:"row",github_repository_id:123,github_installation_id:456,full_name:"owner/project",owner_login:"owner",repository_name:"project",default_branch:"main",visibility:"private",html_url:"https://github.com/owner/project",created_at:"2026-12-02T00:00:00Z",updated_at:"2026-12-02T00:00:00Z"};
