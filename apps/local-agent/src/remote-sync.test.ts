@@ -112,4 +112,9 @@ describe("approval-gated remote synchronization", () => {
       .rejects.toMatchObject({ code: "REPOSITORY_STATE_CHANGED" });
   });
 
+  it("updates an existing remote URL only after approval", async () => {
+    await approve({ type: "remote-set-url", remote: "origin", url: "https://github.com/example/renamed.git" });
+    expect(git(["remote", "get-url", "origin"])).toBe("https://github.com/example/renamed.git");
+  });
+
 });
