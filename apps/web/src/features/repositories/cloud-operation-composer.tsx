@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Surface } from "../../components/ui";
 import { getCloudFile } from "./github-cloud-workspace";
-import { approveCloudOperation, createCloudOperationPlan, generateCloudFileEdit, rejectCloudOperation, type CloudOperationPlan } from "./cloud-operations";
+import { generateCloudFileEdit, type CloudOperationPlan } from "./cloud-operations";\nimport { createGitOperationRouter } from "./operation-router";
 
 export function CloudOperationComposer({ repository, branch, onCompleted }: {
   repository: ConnectedRepository; branch: string; onCompleted: () => void;
@@ -17,7 +17,7 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
   const [model, setModel] = useState("gpt-4o-mini");
   const [original, setOriginal] = useState("");
   const [expectedSha, setExpectedSha] = useState<string | null>(null);
-  const [plan, setPlan] = useState<CloudOperationPlan | null>(null);
+  const [plan, setPlan] = useState<CloudOperationPlan | null>(null);\n  const operationRouter = createGitOperationRouter({});\n\n  function cloudRequest() {\n    return { target: "github-cloud" as const, operation: {\n      type: "cloud-file-commit" as const, repositoryId: repository.github_repository_id, branch,\n      summary: summary.trim(), commitMessage: commitMessage.trim(),\n      files: [{ path: path.trim(), content, expectedSha }]\n    } };\n  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -48,11 +48,8 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
     if (!path.trim() || !summary.trim() || !commitMessage.trim() || content === original || expectedSha === null) return;
     setBusy(true); setError(null); setNotice(null);
     try {
-      const result = await createCloudOperationPlan({
-        repositoryId: repository.github_repository_id, branch, summary: summary.trim(),
-        commitMessage: commitMessage.trim(),
-        files: [{ path: path.trim(), content, expectedSha }]
-      });
+      const result = await operationRouter.createPlan(cloudRequest());
+      if (!("plan" in result)) throw new Error("The cloud operation router returned an invalid plan.");
       setPlan(result.plan);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not prepare the cloud operation.");
@@ -61,7 +58,7 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
   async function reject() {
     if (!plan) return;
     setBusy(true); setError(null);
-    try { await rejectCloudOperation(plan.id); setPlan(null); setNotice("Plan rejected. No repository changes were made."); }
+    try { await operationRouter.rejectPlan(cloudRequest(), plan.id); setPlan(null); setNotice("Plan rejected. No repository changes were made."); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not reject the plan."); }
     finally { setBusy(false); }
   }
