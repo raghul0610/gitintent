@@ -1,11 +1,12 @@
 import { useState } from "react";
-import type { IntentDestination, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
 import { interpretRepositoryIntent, getAIProviderSettings, saveAIProviderSettings, clearAIProviderSettings } from "./local-agent-client";
 
+type LocalDestination = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
 type Message = { id: string; role: "user" | "assistant"; text: string };
 
-const destinations: Record<string, IntentDestination> = {
+const destinations: Record<string, LocalDestination> = {
   overview: "overview", changes: "changes", branches: "branches", history: "history",
   stashes: "stashes", remotes: "remotes", tags: "tags", operations: "operations"
 };
@@ -15,7 +16,7 @@ export function LocalIntentAssistant({
 }: {
   repository: RepositoryStatus;
   token: string;
-  onNavigate: (section: IntentDestination) => void;
+  onNavigate: (section: LocalDestination) => void;
 }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
