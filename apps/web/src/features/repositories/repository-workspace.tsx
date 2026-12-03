@@ -539,6 +539,7 @@ function RemotesView({ path, token }: { path: string; token: string }) {
     <Surface className="p-4 sm:p-5">
       <h2 className="text-sm font-semibold">Remotes</h2>
       <p className="mt-1 text-xs text-ink-muted">Configured remote repositories · embedded credentials are redacted</p>
+      <p className="mt-2 text-xs text-ink-secondary">Add, update or remove remotes from Operations. Every configuration change is previewed and requires approval.</p>
       {loading ? <p className="py-8 text-center text-xs text-ink-muted">Loading remotes…</p> : null}
       {error ? <p role="alert" className="py-4 text-xs text-danger">{error}</p> : null}
       {!loading && !error && remotes.length === 0 ? <p className="py-8 text-center text-sm text-ink-muted">No remotes configured.</p> : null}
