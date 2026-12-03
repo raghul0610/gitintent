@@ -1,4 +1,17 @@
-import type { GitOperation, GitOperationPlan, GitOperationResult, GitExecutionTarget } from "@gitintent/shared-contracts";
+import type {
+  CloudFileCommitOperation,
+  GitExecutionTarget,
+  GitOperation,
+  GitOperationPlan,
+  GitOperationRequest,
+  GitOperationResult
+} from "@gitintent/shared-contracts";
+import {
+  approveCloudOperation,
+  createCloudOperationPlan,
+  rejectCloudOperation,
+  type CloudOperationPlan
+} from "./cloud-operations";
 
 export interface GitOperationAdapter {
   createPlan(operation: GitOperation): Promise<GitOperationPlan>;
@@ -13,25 +26,45 @@ export class OperationRoutingError extends Error {
   }
 }
 
+type CloudPlanResponse = { plan: CloudOperationPlan; runId: string };
+type CloudExecutionResponse = Awaited<ReturnType<typeof approveCloudOperation>>;
+
 /**
- * Selects the execution environment explicitly. The intent/model layer never
- * chooses or overrides this target; the active repository workspace supplies it.
+ * The active workspace supplies the execution target. Model output is limited
+ * to operation intent and cannot select an adapter or construct a command.
  */
-export function createGitOperationRouter(adapters: Partial<Record<GitExecutionTarget, GitOperationAdapter>>) {
-  function adapterFor(target: GitExecutionTarget, operation: GitOperation): GitOperationAdapter {
-    if (target === "github-cloud" && operation.type.startsWith("remote-")) {
-      throw new OperationRoutingError("Fetch, pull and push require a local Git working tree. Switch to the paired Local workspace.");
-    }
-    const adapter = adapters[target];
-    if (!adapter) throw new OperationRoutingError(`The ${target === "local-agent" ? "local" : "cloud"} Git operation adapter is unavailable.`);
+export function createGitOperationRouter(adapters: Partial<Record<"local-agent", GitOperationAdapter>>) {
+  function localAdapter() {
+    const adapter = adapters["local-agent"];
+    if (!adapter) throw new OperationRoutingError("The local Git operation adapter is unavailable.");
     return adapter;
   }
 
   return {
-    createPlan: (target: GitExecutionTarget, operation: GitOperation) => adapterFor(target, operation).createPlan(operation),
-    executePlan: (target: GitExecutionTarget, operation: GitOperation, planId: string, approved: boolean) =>
-      adapterFor(target, operation).executePlan(planId, approved),
-    rejectPlan: (target: GitExecutionTarget, operation: GitOperation, planId: string) =>
-      adapterFor(target, operation).rejectPlan(planId)
+    createPlan(request: GitOperationRequest): Promise<GitOperationPlan | CloudPlanResponse> {
+      if (request.target === "local-agent") return localAdapter().createPlan(request.operation);
+      const operation: CloudFileCommitOperation = request.operation;
+      return createCloudOperationPlan({
+        repositoryId: operation.repositoryId,
+        branch: operation.branch,
+        summary: operation.summary,
+        commitMessage: operation.commitMessage,
+        files: operation.files
+      });
+    },
+
+    executePlan(request: GitOperationRequest, planId: string, approved: boolean): Promise<GitOperationResult | CloudExecutionResponse> {
+      if (!approved) throw new OperationRoutingError("Explicit approval is required before execution.");
+      if (request.target === "local-agent") return localAdapter().executePlan(planId, approved);
+      return approveCloudOperation(planId);
+    },
+
+    async rejectPlan(request: GitOperationRequest, planId: string): Promise<void> {
+      if (request.target === "local-agent") return localAdapter().rejectPlan(planId);
+      const result = await rejectCloudOperation(planId);
+      if (!result.success) throw new OperationRoutingError("The cloud operation plan could not be rejected.");
+    }
   };
 }
+
+export type { GitExecutionTarget };
