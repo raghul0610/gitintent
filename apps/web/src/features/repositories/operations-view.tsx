@@ -5,7 +5,8 @@ import {
   createRepositoryOperationPlan,
   executeRepositoryOperation,
   fetchRepositoryBranches,
-  fetchRepositoryStashes
+  fetchRepositoryStashes,
+  rejectRepositoryOperationPlan
 } from "./local-agent-client";
 
 interface OperationsViewProps {
@@ -69,6 +70,21 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
       setPlan(await createRepositoryOperationPlan(path, token, operation));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not prepare the Git operation.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rejectPlan() {
+    if (!plan) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await rejectRepositoryOperationPlan(path, token, plan.id);
+      setPlan(null);
+      setNotice("Operation plan rejected. No repository changes were made.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not reject the operation plan.");
     } finally {
       setBusy(false);
     }
@@ -326,7 +342,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
             <Button size="sm" disabled={busy} loading={busy} onClick={() => void approvePlan()}>
               <Icon name="check" size="sm" /> Approve and execute
             </Button>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setPlan(null)}>Reject plan</Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void rejectPlan()}>Reject plan</Button>
           </div>
         </Surface>
       ) : null}
