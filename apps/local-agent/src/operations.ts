@@ -208,9 +208,10 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
     case "remote-remove": {
       const remote = requireText(operation.remote, "Remote name", 100);
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a valid remote name.", 400);
-      try { await runGit(["remote", "get-url", remote], cwd); }
-      catch { throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404); }
-      return { summary: "Remove remote " + remote, risk: "high", warnings: ["Removes the remote URL and its remote-tracking references. Local branches and commits are not deleted.", "Branches tracking this remote will no longer have an upstream."] };
+      const remoteUrl = await runGit(["remote", "get-url", remote], cwd).catch(() => {
+        throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404);
+      });
+      return { summary: "Remove remote " + remote + " (" + safeRemoteLabel(remoteUrl.stdout.trim()) + ")", risk: "high", warnings: ["Removes the remote URL and its remote-tracking references. Local branches and commits are not deleted.", "Branches tracking this remote will no longer have an upstream."] };
     }
     case "remote-fetch":
     case "remote-pull":
