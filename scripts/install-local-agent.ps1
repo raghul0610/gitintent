@@ -20,7 +20,8 @@ try {
     }
 
     $pnpmCommand = Get-Command pnpm -ErrorAction SilentlyContinue
-    if ($pnpmCommand) {
+    $useCorepack = -not [bool]$pnpmCommand
+    if (-not $useCorepack) {
         & pnpm install --frozen-lockfile
         if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed (exit $LASTEXITCODE)." }
         & pnpm --filter @gitintent/local-agent build
@@ -37,8 +38,14 @@ try {
 
     Write-Host ""
     Write-Host "GitIntent Local Agent dependencies and build are ready." -ForegroundColor Green
-    Write-Host "Start the agent with: pnpm dev:agent"
-    Write-Host "Keep the terminal open and use the one-time pairing token shown at startup."
+    Write-Host "Starting GitIntent Local Agent. Keep this terminal open." -ForegroundColor Cyan
+    Write-Host "Copy the one-time pairing token printed below into the GitIntent browser window." -ForegroundColor Cyan
+    if ($useCorepack) {
+        & corepack pnpm dev:agent
+    } else {
+        & pnpm dev:agent
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Local Agent stopped with exit code $LASTEXITCODE." }
 }
 finally {
     Pop-Location
