@@ -80,6 +80,18 @@ export function LocalIntentAssistant({
     setInput("");
     setError(null);
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
+    const countMatch = request.match(/\\b(?:how many|count|number of)\\b.*\\b(unstaged|staged|untracked|changed|modified)\\b|\\b(unstaged|staged|untracked|changed|modified)\\b.*\\b(?:how many|count|number)\\b/i);
+    if (countMatch) {
+      const category = (countMatch[1] ?? countMatch[2]).toLowerCase();
+      const count = category === "unstaged" ? repository.counts.unstaged
+        : category === "staged" ? repository.counts.staged
+        : category === "untracked" ? repository.counts.untracked
+        : repository.counts.total;
+      const label = category === "changed" || category === "modified" ? "changed" : category;
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: `There are ${count} ${label} file(s) in the current local repository status. ${repository.counts.staged} staged, ${repository.counts.unstaged} unstaged, and ${repository.counts.untracked} untracked.` }]);
+      setBusy(false);
+      return;
+    }
     setBusy(true);
     try {
       const intent: InterpretedIntent = await interpretRepositoryIntent(request, token);
