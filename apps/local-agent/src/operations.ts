@@ -91,46 +91,19 @@ function normalizeOperation(value: unknown): GitOperation {
     case "stash-pop":
     case "stash-drop": return { type: input.type, selector: requireText(input.selector, "Stash selector", 32) };
     case "remote-add":
-    case "remote-set-url": {
-      const remote = requireText(input.remote, "Remote name", 100);
-      const url = requireText(input.url, "Remote URL", 2048);
-      return { type: input.type, remote, url };
-    }
-    case "remote-remove": {
-      const remote = requireText(input.remote, "Remote name", 100);
-      return { type: "remote-remove", remote };
-    }
-    case "remote-add":
-    case "remote-set-url": {
-      const remote = requireText(operation.remote, "Remote name", 100);
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a valid remote name.", 400);
-      const url = requireText(operation.url, "Remote URL", 2048);
-      let parsed: URL | null = null;
-      try { parsed = new URL(url); } catch { /* SCP-style SSH URL is checked below. */ }
-      const https = parsed?.protocol === "https:" && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
-      const ssh = parsed?.protocol === "ssh:" && Boolean(parsed.hostname) && !parsed.password;
-      const scp = /^(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9.-]+:[A-Za-z0-9._/-]+$/.test(url) && !url.startsWith("-");
-      if (!https && !ssh && !scp) throw new GitIntegrationError("INVALID_REMOTE_URL", "Use an HTTPS or SSH Git URL without embedded passwords.", 400);
-      const exists = await runGit(["remote", "get-url", remote], cwd).then(() => true).catch(() => false);
-      if (operation.type === "remote-add" && exists) throw new GitIntegrationError("REMOTE_ALREADY_EXISTS", "That remote name is already configured.", 409);
-      if (operation.type === "remote-set-url" && !exists) throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404);
-      return { summary: (operation.type === "remote-add" ? "Add remote " : "Update remote URL for ") + remote + " → " + url, risk: "medium", warnings: ["The remote URL is stored in this repository's local Git configuration.", "Only HTTPS and SSH remotes without embedded passwords are accepted."] };
-    }
-    case "remote-remove": {
-      const remote = requireText(operation.remote, "Remote name", 100);
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a valid remote name.", 400);
-      try { await runGit(["remote", "get-url", remote], cwd); }
-      catch { throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404); }
-      return { summary: "Remove remote " + remote, risk: "high", warnings: ["Removes the remote URL and its remote-tracking references. Local branches and commits are not deleted.", "Branches tracking this remote will no longer have an upstream."] };
-    }
+    case "remote-set-url": return {
+      type: input.type,
+      remote: requireText(input.remote, "Remote name", 100),
+      url: requireText(input.url, "Remote URL", 2048)
+    };
+    case "remote-remove": return { type: "remote-remove", remote: requireText(input.remote, "Remote name", 100) };
     case "remote-fetch":
     case "remote-pull":
     case "remote-push": {
       const remote = requireText(input.remote, "Remote name", 100);
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a configured remote name.", 400);
       if (input.type === "remote-fetch") return { type: "remote-fetch", remote };
-      const branch = requireText(input.branch, "Branch name", 240);
-      return { type: input.type, remote, branch };
+      return { type: input.type, remote, branch: requireText(input.branch, "Branch name", 240) };
     }
     default: throw new GitIntegrationError("UNSUPPORTED_OPERATION", "This Git operation is not supported in Phase 5.", 400);
   }
@@ -206,21 +179,28 @@ async function validateOperation(operation: GitOperation, snapshot: Snapshot): P
       const stashHash = await getStashHash(operation.selector, cwd);
       return { summary: "Permanently drop " + operation.selector, risk: "high", warnings: ["The selected stash entry is removed."], stashHash };
     }
-    case "remote-add": {
-      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
-      if (configured !== op.url) fail("the remote was not configured with the approved URL.");
-      break;
-    }
+    case "remote-add":
     case "remote-set-url": {
-      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
-      if (configured !== op.url) fail("the remote URL does not match the approved value.");
-      break;
+      const remote = requireText(operation.remote, "Remote name", 100);
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a valid remote name.", 400);
+      const url = requireText(operation.url, "Remote URL", 2048);
+      let parsed: URL | null = null;
+      try { parsed = new URL(url); } catch { /* SCP-style SSH URL is checked below. */ }
+      const https = parsed?.protocol === "https:" && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+      const ssh = parsed?.protocol === "ssh:" && Boolean(parsed.hostname) && !parsed.password;
+      const scp = /^(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9.-]+:[A-Za-z0-9._/-]+$/.test(url) && !url.startsWith("-");
+      if (!https && !ssh && !scp) throw new GitIntegrationError("INVALID_REMOTE_URL", "Use an HTTPS or SSH Git URL without embedded passwords.", 400);
+      const exists = await runGit(["remote", "get-url", remote], cwd).then(() => true).catch(() => false);
+      if (operation.type === "remote-add" && exists) throw new GitIntegrationError("REMOTE_ALREADY_EXISTS", "That remote name is already configured.", 409);
+      if (operation.type === "remote-set-url" && !exists) throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404);
+      return { summary: (operation.type === "remote-add" ? "Add remote " : "Update remote URL for ") + remote + " → " + url, risk: "medium", warnings: ["The remote URL is stored in this repository's local Git configuration.", "Only HTTPS and SSH remotes without embedded passwords are accepted."] };
     }
     case "remote-remove": {
-      const names = (await runGit(["remote"], after.path)).stdout.split("
-").filter(Boolean);
-      if (names.includes(op.remote)) fail("the remote still exists.");
-      break;
+      const remote = requireText(operation.remote, "Remote name", 100);
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) throw new GitIntegrationError("INVALID_REMOTE_NAME", "Choose a valid remote name.", 400);
+      try { await runGit(["remote", "get-url", remote], cwd); }
+      catch { throw new GitIntegrationError("REMOTE_NOT_FOUND", "That remote is not configured.", 404); }
+      return { summary: "Remove remote " + remote, risk: "high", warnings: ["Removes the remote URL and its remote-tracking references. Local branches and commits are not deleted.", "Branches tracking this remote will no longer have an upstream."] };
     }
     case "remote-fetch":
     case "remote-pull":
@@ -303,6 +283,21 @@ async function verifyOperation(stored: StoredPlan, after: Snapshot): Promise<voi
       break;
     }
     case "stash-apply": break;
+    case "remote-add": {
+      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
+      if (configured !== op.url) fail("the remote was not configured with the approved URL.");
+      break;
+    }
+    case "remote-set-url": {
+      const configured = (await runGit(["remote", "get-url", op.remote], after.path)).stdout.trim();
+      if (configured !== op.url) fail("the remote URL does not match the approved value.");
+      break;
+    }
+    case "remote-remove": {
+      const names = (await runGit(["remote"], after.path)).stdout.split("\n").filter(Boolean);
+      if (names.includes(op.remote)) fail("the remote still exists.");
+      break;
+    }
     case "remote-fetch":
       await runGit(["rev-parse", "--verify", "FETCH_HEAD"], after.path);
       break;
