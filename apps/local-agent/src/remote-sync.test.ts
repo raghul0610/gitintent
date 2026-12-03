@@ -117,4 +117,24 @@ describe("approval-gated remote synchronization", () => {
     expect(git(["remote", "get-url", "origin"])).toBe("https://github.com/example/renamed.git");
   });
 
+  it("accepts a successful fetch from an empty remote", async () => {
+    const emptyRemote = join(root, "empty.git");
+    execFileSync("git", ["init", "--bare", emptyRemote], { stdio: "ignore" });
+    git(["remote", "add", "empty", emptyRemote]);
+    await approve({ type: "remote-fetch", remote: "empty" });
+    expect(git(["remote", "get-url", "empty"])).toBe(emptyRemote);
+  });
+
+  it("verifies pushes against a separately configured push URL", async () => {
+    const pushRemote = join(root, "push-only.git");
+    execFileSync("git", ["init", "--bare", "--initial-branch=main", pushRemote], { stdio: "ignore" });
+    git(["remote", "set-url", "--push", "origin", pushRemote]);
+    await writeFile(join(repositoryPath, "push-target.txt"), "push target\\n");
+    git(["add", "push-target.txt"]);
+    git(["commit", "-m", "push to separate endpoint"]);
+    await approve({ type: "remote-push", remote: "origin", branch: "main" });
+    const pushedHead = execFileSync("git", ["--git-dir", pushRemote, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim();
+    expect(pushedHead).toBe(git(["rev-parse", "HEAD"]));
+  });
+
 });
