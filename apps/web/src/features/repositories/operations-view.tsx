@@ -4,6 +4,7 @@ interface OperationsViewProps {
   path: string;
   token: string;
   onActionComplete: (summary: string, status?: "success" | "error") => Promise<void>;
+  onRefresh?: () => void;
 }
 
 /** Local Git operations are intentionally unavailable in the cloud-only product. */
