@@ -79,7 +79,7 @@ export function askSharedAssistant(
   request: string,
   context: Record<string, unknown>,
   conversationHistory: SharedAssistantMessage[] = []
-): Promise<{ answer: string; provider: string; model: string }> {
+): Promise<{ answer: string; intent: { kind: "navigation" | "information" | "operation-request" | "clarification" | "unsupported"; destination: "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "general"; confidence: number; clarificationQuestion: string | null }; provider: string; model: string }> {
   return invokeAssistantFunction("assistant-chat", "POST", {
     request,
     context,
