@@ -47,9 +47,10 @@ describe("CloudRepositoryWorkspace",()=>{
  it("exposes the approval-first Operations workspace without offering unsupported cloud mutations",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Operations"}));
-  expect(screen.getByRole("heading",{name:"Approval-first cloud operations"})).toBeInTheDocument();
-  expect(screen.getByText(/Ask Intent Assistant to prepare a code change/)).toBeInTheDocument();
-  expect(screen.getByText(/must never claim a local working-tree change/)).toBeInTheDocument();
+  expect(screen.getByRole("heading",{name:"GitHub operations"})).toBeInTheDocument();
+  expect(screen.getByText(/Open Intent Assistant and describe the desired GitHub action/)).toBeInTheDocument();
+  expect(screen.getByText(/Approve \/ merge pull request/)).toBeInTheDocument();
+  expect(screen.getByText(/Submit PR review \/ request changes/)).toBeInTheDocument();
  });
  it("requires confirmation before rerunning failed workflow jobs",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
