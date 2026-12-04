@@ -161,18 +161,18 @@ export async function rejectRepositoryOperationPlan(path: string, token: string,
 
 export async function fetchLocalFileForEdit(
   repositoryPath: string, token: string, filePath: string
-): Promise<{ path: string; content: string }> {
-  const result = await request<{ file: { path: string; content: string } }>("/v1/repositories/file-edits/source", {
+): Promise<{ path: string; content: string; contentHash: string }> {
+  const result = await request<{ file: { path: string; content: string; contentHash: string } }>("/v1/repositories/file-edits/source", {
     token, body: { path: repositoryPath, filePath }
   });
   return result.file;
 }
 
 export async function createLocalFileEditProposalPlan(
-  repositoryPath: string, token: string, filePath: string, summary: string, proposedContent: string
+  repositoryPath: string, token: string, filePath: string, summary: string, proposedContent: string, expectedContentHash: string
 ): Promise<LocalFileEditPlan> {
   const result = await request<{ plan: LocalFileEditPlan }>("/v1/repositories/file-edits/plan-proposal", {
-    token, body: { path: repositoryPath, filePath, summary, proposedContent }
+    token, body: { path: repositoryPath, filePath, summary, proposedContent, expectedContentHash }
   });
   return result.plan;
 }
