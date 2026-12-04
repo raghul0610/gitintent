@@ -12,7 +12,7 @@ describe("CloudIntentAssistant",()=>{
  it("routes a repository question to the matching workspace",async()=>{
   vi.mocked(askCloudAssistant).mockResolvedValueOnce({context,intent:{...base,kind:"navigation",destination:"history"}});
   const {onNavigate}=setup();
-  fireEvent.click(screen.getByRole("button",{name:"Assistant settings"}));
+  window.dispatchEvent(new Event("gitintent:open-assistant-settings"));
   fireEvent.change(screen.getByLabelText("Model provider"),{target:{value:"openai"}});
   fireEvent.change(screen.getByLabelText("Provider API key"),{target:{value:"sk-proj-abcdefghijklmnopqrstuvwxyz123456"}});
   fireEvent.change(screen.getByLabelText("Model ID"),{target:{value:"gpt-4o-mini"}});
@@ -24,7 +24,7 @@ describe("CloudIntentAssistant",()=>{
   expect(await screen.findByText("Repository context used")).toBeInTheDocument();
  });
  it("shows an operation proposal without executing it and opens suggested files",async()=>{
-  vi.mocked(askCloudAssistant).mockResolvedValueOnce({context,intent:{...base,kind:"operation-request",destination:"files",relevantPaths:["src/auth/login.ts"],proposal:{summary:"Review the login flow before changing it.",steps:["Inspect the authentication module."],executable:false}}});
+  vi.mocked(askCloudAssistant).mockResolvedValueOnce({context,intent:{...base,kind:"operation-request",destination:"files",relevantPaths:["src/auth/login.ts"],proposal:{summary:"Review the login flow before changing it.",steps:["Inspect the authentication module."],executable:false,planId:"test-plan"}}});
   const {onNavigate,onOpenFile}=setup();
   fireEvent.change(screen.getByLabelText("Ask about this repository"),{target:{value:"fix login"}});
   fireEvent.click(screen.getByRole("button",{name:"Send message"}));
