@@ -164,7 +164,7 @@ export function LocalIntentAssistant({
       return;
     }
 
-    if (/\\b(stage|add)\\b.*\\b(all|everything|modified|changes|files)\\b/i.test(request)) {
+    if (/\b(stage|add)\b.*\b(all|everything|modified|changes|files)\b/i.test(request)) {
       setBusy(true);
       try {
         const plan = await createRepositoryOperationPlan(repository.path, token, { type: "stage-all" });
@@ -174,7 +174,7 @@ export function LocalIntentAssistant({
       } finally { setBusy(false); }
       return;
     }
-    if (/\\b(unstaged|working tree|modified files|changes)\\b/i.test(request) && /\\b(show|list|inspect|open|what|which|any|have|there)\\b/i.test(request)) {
+    if (/\b(unstaged|working tree|modified files|changes)\b/i.test(request) && /\b(show|list|inspect|open|what|which|any|have|there)\b/i.test(request)) {
       setBusy(true);
       try {
         const candidates = repository.changes.filter(change => change.worktreeStatus !== " " && change.worktreeStatus !== "");
@@ -192,7 +192,7 @@ export function LocalIntentAssistant({
       } finally { setBusy(false); }
       return;
     }
-    const countMatch = request.match(/\\b(?:how many|count|number of)\\b.*\\b(unstaged|staged|untracked|changed|modified)\\b|\\b(unstaged|staged|untracked|changed|modified)\\b.*\\b(?:how many|count|number)\\b/i);
+    const countMatch = request.match(/\b(?:how many|count|number of)\b.*\b(unstaged|staged|untracked|changed|modified)\b|\b(unstaged|staged|untracked|changed|modified)\b.*\b(?:how many|count|number)\b/i);
     if (countMatch) {
       const category = (countMatch[1] ?? countMatch[2]).toLowerCase();
       const count = category === "unstaged" ? repository.counts.unstaged
