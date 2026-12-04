@@ -122,7 +122,7 @@ export function LocalIntentAssistant({
     try {
       const result = await executeRepositoryOperation(repository.path, token, plan.id, true);
       await onActionComplete(result.summary);
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.summary + "\\n\\nThe Local Agent verified the resulting Git state, and the workspace has been refreshed." }]);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.summary + "\n\nThe Local Agent verified the resulting Git state, and the workspace has been refreshed." }]);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "The operation failed or could not be verified.";
       await onActionComplete(message, "error");
