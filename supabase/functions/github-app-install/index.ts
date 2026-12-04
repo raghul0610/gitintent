@@ -289,6 +289,16 @@ async function createIssueOperationPlan(a:any,uid:string,repository:any,branch:s
  return {id:data.id,summary:data.summary,issueNumber:data.issue_number,status:data.status,expiresAt:data.expires_at,runId:run.data.id};
 }
 
+async function createDraftReleasePlan(a:any,uid:string,repository:any,branch:string,branchHeadSha:string,payload:any){
+ const summary="Prepare draft release "+payload.tag_name+" for "+repository.full_name;
+ const {data,error}=await a.from("cloud_operation_plans").insert({user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,github_repository_id:repository.github_repository_id,repository_full_name:repository.full_name,target_branch:branch,base_commit_sha:branchHeadSha,operation_type:"create-release-draft",summary,commit_message:summary,files:[],operation_payload:payload,status:"awaiting_approval",expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,summary,target_branch,base_commit_sha,status,expires_at").single();
+ if(error||!data)throw Error("Could not prepare the release draft: "+String(error?.message??"database insert returned no row").slice(0,400));
+ const run=await a.from("cloud_operation_runs").insert({user_id:uid,repository_id:repository.id,operation_type:"create-release-draft",summary,status:"awaiting_approval"}).select("id").single();
+ if(run.error||!run.data)throw Error("Could not create release operation activity record.");
+ await a.from("cloud_operation_plans").update({run_id:run.data.id}).eq("id",data.id).eq("user_id",uid);
+ await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval","Release draft prepared","Review the release tag and generated notes. Approval creates a draft only; it will not publish.");
+ return {id:data.id,summary:data.summary,status:data.status,expiresAt:data.expires_at,runId:run.data.id};
+}
 async function assistantIntent(a:any,uid:string,body:any){
  const repositoryId=Number(body.repository_id),ref=typeof body.ref==="string"?body.ref.trim():"",request=typeof body.request==="string"?body.request.trim():"";
  const provider=typeof body.provider==="string"?body.provider.trim():"";
@@ -325,7 +335,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksRecent=/\b(recent|latest)\b/.test(normalized)&&/\b(commit|commits|history|log)\b/.test(normalized);
  let evidenceCommit:any=null;
  const asksPullRequests=/\b(pull requests?|prs?)\b/.test(normalized)||(/\b(close|shut)\b/.test(normalized)&&/#\d+/.test(normalized));
- const asksIssues=/\b(issue|issues)\b/.test(normalized)&&/\b(create|open|update|edit|modify|close|reopen)\b/.test(normalized);\n const asksCodeChange=!asksPullRequests&&!asksIssues&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
+ const asksIssues=/\b(issue|issues)\b/.test(normalized)&&/\b(create|open|update|edit|modify|close|reopen)\b/.test(normalized);\n const asksPrepareRelease=/\brelease\b/.test(normalized)&&/\b(prepare|draft|create|generate|release notes)\b/.test(normalized);\n const asksCodeChange=!asksPullRequests&&!asksIssues&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
  if(asksCodeChange){
   const requestedFilePath=request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1]??"";
   if(!requestedFilePath){
@@ -344,6 +354,36 @@ async function assistantIntent(a:any,uid:string,body:any){
    const plan=planResult.plan;
    answer="I prepared a proposed edit for "+requestedFilePath+" on "+ref+". Nothing has been committed yet. Review the original and proposed content, then explicitly approve or reject the change.\n\n"+generated.proposal.summary+"\nPlan expires in 10 minutes.";
    intent={...intent,kind:"operation-request",destination:"files",confidence:1,explanation:answer,clarificationQuestion:null,relevantPaths:[requestedFilePath],proposal:{summary:generated.proposal.summary,steps:["Review the complete proposed file content below.","Approve to create a commit on "+ref+", or reject to discard the plan."],executable:false,operationType:"commit-files",planId:plan.id,fileChanges:[{path:requestedFilePath,original:generated.proposal.original,content:generated.proposal.content}]},provider:"repository-data"};
+  }
+ }else if(asksPrepareRelease){
+  const tag=request.match(/\btag\s*(?:=|:|to)?\s*(v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\b/i)?.[1];
+  if(!tag){
+   answer="I can prepare release notes and a draft release. Specify a semantic version tag, for example: prepare release tag v1.2.0. I will not publish it.";
+   intent={...intent,kind:"clarification",destination:"releases",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
+  }else if(!userApiKey||!userModel||!providerConfig){
+   answer="A saved assistant model is required to generate release notes. Configure a provider in Assistant settings, then repeat: prepare release tag "+tag+". No release has been created.";
+   intent={...intent,kind:"clarification",destination:"releases",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
+  }else{
+   const noteSystem="You are a release manager. Generate concise, factual release notes from supplied commit messages only. Do not invent features, fixes, dates, or compatibility claims. Return JSON with exactly two string fields: name and body. Use a clear release title and Markdown notes grouped into Added, Changed, Fixed only when evidence supports each heading.";
+   const notePrompt=JSON.stringify({repository:repository.full_name,tag,branch:ref,commits:recent});
+   let noteResponse:Response,rawNotes="";
+   if(providerConfig.kind==="openai"){
+    noteResponse=await fetch(providerConfig.url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+userApiKey},signal:AbortSignal.timeout(30000),body:JSON.stringify({model:userModel,temperature:0,response_format:{type:"json_object"},messages:[{role:"system",content:noteSystem},{role:"user",content:notePrompt}]})});
+    if(noteResponse.ok){const result=await noteResponse.json();rawNotes=result.choices?.[0]?.message?.content??"";}
+   }else if(providerConfig.kind==="anthropic"){
+    noteResponse=await fetch(providerConfig.url,{method:"POST",headers:{"Content-Type":"application/json","x-api-key":userApiKey,"anthropic-version":"2023-06-01"},signal:AbortSignal.timeout(30000),body:JSON.stringify({model:userModel,max_tokens:1800,temperature:0,system:noteSystem,messages:[{role:"user",content:notePrompt}]})});
+    if(noteResponse.ok){const result=await noteResponse.json();rawNotes=result.content?.find((part:any)=>part.type==="text")?.text??"";}
+   }else{
+    noteResponse=await fetch(providerConfig.url+"/"+encodeURIComponent(userModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":userApiKey},signal:AbortSignal.timeout(30000),body:JSON.stringify({systemInstruction:{parts:[{text:noteSystem}]},contents:[{role:"user",parts:[{text:notePrompt}]}],generationConfig:{temperature:0,responseMimeType:"application/json",maxOutputTokens:1800}})});
+    if(noteResponse.ok){const result=await noteResponse.json();rawNotes=result.candidates?.[0]?.content?.parts?.map((part:any)=>part.text??"").join("")??"";}
+   }
+   if(!noteResponse!.ok)throw Error("The selected model provider could not generate release notes.");
+   let notes:any;try{notes=JSON.parse(rawNotes)}catch{throw Error("The model returned invalid release notes. Try again with a different model.");}
+   if(typeof notes.name!=="string"||!notes.name.trim()||notes.name.length>255||typeof notes.body!=="string"||!notes.body.trim()||notes.body.length>12000)throw Error("Generated release notes did not match the expected format.");
+   const payload={tag_name:tag,name:notes.name.trim(),body:notes.body.trim(),target_commitish:ref,draft:true,prerelease:/\b(pre-release|prerelease|beta|alpha|rc)\b/i.test(normalized)};
+   const plan=await createDraftReleasePlan(a,uid,repository,ref,headSha,payload);
+   answer="Generated release notes from the recent commits on "+ref+" and prepared draft release "+tag+". Nothing has been created on GitHub yet. Review the notes and explicitly approve. Approval creates a draft release only; publishing remains a separate manual action. The plan expires in 10 minutes.\n\n"+payload.name+"\n\n"+payload.body;
+   intent={...intent,kind:"operation-request",destination:"releases",confidence:1,explanation:answer,clarificationQuestion:null,proposal:{summary:plan.summary,steps:["Review the generated title, tag, target branch and notes.","Approve to create a GitHub draft release only.","Publish it later from GitHub after your final review."],executable:false,operationType:"create-release-draft",planId:plan.id},provider};
   }
  }else if(asksIssues){
   const createIssue=/\b(create|open)\b/.test(normalized),updateIssue=/\b(update|edit|modify|close|reopen)\b/.test(normalized);
@@ -603,6 +643,22 @@ async function approveCloudOperation(a:any,uid:string,body:any){
    await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
    if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Pull request closed","Closed pull request #"+number+" after verifying its head SHA.");}
    return {success:true,pullRequest:{number,title:verified.title,state:verified.state,url:verified.html_url}};
+  }
+  if(plan.operation_type==="create-release-draft"){
+   const payload=plan.operation_payload&&typeof plan.operation_payload==="object"?plan.operation_payload:{};
+   const tag=typeof payload.tag_name==="string"?payload.tag_name:"";
+   if(!/^v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)||typeof payload.name!=="string"||!payload.name.trim()||typeof payload.body!=="string"||payload.body.length>12000||payload.draft!==true)throw Error("Stored release draft plan is invalid.");
+   const branchRef=await gh(api+"/git/ref/heads/"+encodeURIComponent(plan.target_branch),accessToken);
+   if(branchRef.object?.sha!==plan.base_commit_sha)throw Error("The target branch changed after release preparation. Generate the notes again against the latest commit.");
+   const existing=await gh(api+"/git/ref/tags/"+encodeURIComponent(tag),accessToken).catch((error:any)=>{if(String(error).includes("404"))return null;throw error;});
+   if(existing)throw Error("The release tag already exists. Choose a new version tag.");
+   const release=await gh(api+"/releases",accessToken,{method:"POST",body:JSON.stringify({tag_name:tag,name:payload.name,body:payload.body,target_commitish:plan.target_branch,draft:true,prerelease:Boolean(payload.prerelease)})});
+   if(!Number.isSafeInteger(Number(release.id))||release.draft!==true||release.tag_name!==tag)throw Error("GitHub did not confirm the draft release.");
+   const verified=await gh(api+"/releases/"+Number(release.id),accessToken);
+   if(verified.draft!==true||verified.tag_name!==tag)throw Error("Draft release verification failed.");
+   await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
+   if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Draft release created","Verified draft release "+tag+". It has not been published.");}
+   return {success:true,release:{id:Number(verified.id),tagName:String(verified.tag_name),name:String(verified.name??verified.tag_name),draft:true,url:String(verified.html_url)}};
   }
   if(plan.operation_type==="create-issue"||plan.operation_type==="update-issue"){
    const payload=plan.operation_payload&&typeof plan.operation_payload==="object"?plan.operation_payload:{};
