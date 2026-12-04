@@ -184,7 +184,7 @@ export function CloudIntentAssistant({
     }
   }
 
-  return <aside aria-label="Intent assistant" className="gitintent-assistant relative flex h-[min(86dvh,64rem)] min-h-[44rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 xl:col-start-4 xl:row-start-1 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
+  return <aside aria-label="Intent assistant" className="gitintent-assistant relative flex min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 xl:sticky xl:top-0 xl:h-full xl:col-start-4 xl:row-start-1">
     <header className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
       <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Intent assistant</h2></div>
       <div className="flex items-center gap-2"><Badge tone="neutral">Repository-aware</Badge></div>
@@ -209,7 +209,7 @@ export function CloudIntentAssistant({
     </section> : null}
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3" aria-live="polite">
       {messages.map(message => <div key={message.id} className={message.role === "user" ? "ml-auto w-fit max-w-[94%] self-end rounded-xl rounded-br-sm bg-accent px-4 py-3 text-base text-white" : "mr-auto w-fit max-w-[98%] self-start rounded-xl rounded-bl-sm border border-line bg-canvas px-4 py-3 text-base text-ink"}>
-        <p className="whitespace-pre-wrap break-words text-[1rem] leading-7">{message.text}</p>
+        <p className="whitespace-pre-wrap break-words text-xs leading-5">{message.text}</p>
         {message.context ? <div className="mt-3 rounded-lg border border-line bg-surface p-2.5 text-[10px] text-ink-muted">
           <p className="font-semibold uppercase tracking-wide">Repository context used</p>
           <p className="mt-1 truncate">{message.context.repository} · {message.context.branch}</p>
@@ -227,7 +227,7 @@ export function CloudIntentAssistant({
     <form className="shrink-0 border-t border-line p-4" onSubmit={event => { event.preventDefault(); void send(); }}>
       {error ? <p role="alert" className="mb-2 text-xs text-danger">{error}</p> : null}
       <label htmlFor="cloud-intent-input" className="sr-only">Ask about this repository</label>
-      <textarea id="cloud-intent-input" rows={2} maxLength={4000} value={input} onChange={event => setInput(event.target.value)} disabled={busy} placeholder="Ask about this repository…" className="gitintent-assistant-input min-h-20 w-full resize-y rounded-lg border border-line bg-canvas px-4 py-4 text-base leading-7 text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
+      <textarea id="cloud-intent-input" rows={2} maxLength={4000} value={input} onChange={event => setInput(event.target.value)} disabled={busy} placeholder="Ask about this repository…" className="gitintent-assistant-input min-h-16 w-full resize-y rounded-lg border border-line bg-canvas px-3 py-3 text-xs leading-5 text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"/>
       <Button className="mt-2 w-full" type="submit" disabled={!input.trim() || busy} loading={busy}>Send message</Button>
       <p className="mt-2 text-center text-xs text-ink-muted">Repository-aware · Changes require review and explicit approval</p>
     </form>
