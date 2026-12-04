@@ -68,6 +68,7 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
     onNavigate={setSection}
     onOpenFile={(path)=>void openFile(path)}
     onSelectCommit={selectCommitByOrdinal}
+    onActionComplete={load}
    />
   </div>
   <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[10px] text-ink-muted"><span>Cloud workspace · GitHub API operations require explicit approval</span><span>Browsing: {ref}</span></footer>
