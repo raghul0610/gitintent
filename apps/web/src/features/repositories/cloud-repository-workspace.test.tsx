@@ -21,34 +21,34 @@ beforeEach(()=>{
 afterEach(cleanup);
 describe("CloudRepositoryWorkspace",()=>{
  it("loads repository overview data",async()=>{
-  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   expect(await screen.findByText("Initial commit")).toBeInTheDocument();
   expect(screen.getByText("owner/project")).toBeInTheDocument();
   expect(screen.getByText("Repository files")).toBeInTheDocument();
  });
  it("previews a selected source file without enabling edits",async()=>{
-  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Files"}));
   fireEvent.click(await screen.findByRole("button",{name:/src\/App\.tsx/}));
   expect(await screen.findByText("export default function App() {}")).toBeInTheDocument();
   expect(screen.getByText(/read only/)).toBeInTheDocument();
  });
  it("renders the commit graph and selected commit details",async()=>{
-  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Commit graph"}));
   expect(screen.getAllByText("Commit graph").length).toBeGreaterThan(0);
   expect(screen.getByText(/parent|root commit/)).toBeInTheDocument();
   expect(screen.getByRole("link",{name:"Open commit on GitHub"})).toHaveAttribute("href","https://github.com/owner/project/commit/abc12345");
  });
  it("exposes the approval-first Operations workspace without offering unsupported cloud mutations",async()=>{
-  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Operations"}));
   expect(screen.getByRole("heading",{name:"Approval-first cloud operations"})).toBeInTheDocument();
-  expect(screen.getByText("Prepare a cloud commit")).toBeInTheDocument();
-  expect(screen.getByText(/supports editing one existing UTF-8 text file per commit/)).toBeInTheDocument();
+  expect(screen.getByText(/Ask Intent Assistant to prepare a code change/)).toBeInTheDocument();
+  expect(screen.getByText(/must never claim a local working-tree change/)).toBeInTheDocument();
  });
  it("compares a selected branch with the default branch",async()=>{
-  render(<CloudRepositoryWorkspace repository={repository} onSwitchRepository={vi.fn()}/>);
+  render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   await screen.findByRole("option",{name:"feature/demo"});
   fireEvent.change(screen.getByLabelText("Branch / ref"),{target:{value:"feature/demo"}});
   await waitFor(()=>expect(screen.getAllByText("Browsing: feature/demo").length).toBeGreaterThan(0));
