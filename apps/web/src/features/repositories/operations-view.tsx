@@ -15,9 +15,10 @@ interface OperationsViewProps {
   path: string;
   token: string;
   onRefresh: () => void;
+  onActionComplete: (summary: string, status?: "success" | "error") => Promise<void>;
 }
 
-export function OperationsView({ path, token, onRefresh }: OperationsViewProps) {
+export function OperationsView({ path, token, onRefresh, onActionComplete }: OperationsViewProps) {
   const [branches, setBranches] = useState<GitBranch[]>([]);
   const [stashes, setStashes] = useState<GitStash[]>([]);
   const [remotes, setRemotes] = useState<GitRemote[]>([]);
@@ -118,15 +119,14 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
     setNotice(null);
     try {
       const result = await operationRouter.executePlan({ target: "local-agent", operation: plan.operation }, plan.id, true);
+      await onActionComplete(result.summary);
       setNotice(result.summary);
       setPlan(null);
-      onRefresh();
-      await refreshLists();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The Git operation failed.");
+      const message = reason instanceof Error ? reason.message : "The Git operation failed.";
+      setError(message);
       setPlan(null);
-      onRefresh();
-      await refreshLists().catch(() => undefined);
+      await onActionComplete(message, "error").catch(() => undefined);
     } finally {
       setBusy(false);
     }
