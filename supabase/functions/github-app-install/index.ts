@@ -349,7 +349,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksIssues=/\b(issue|issues)\b/.test(normalized)&&/\b(create|open|update|edit|modify|close|reopen)\b/.test(normalized);
  const asksPublishRelease=/\b(release|draft)\b/.test(normalized)&&/\b(publish|publish it|make public)\b/.test(normalized);
  const asksPrepareRelease=!asksPublishRelease&&/\brelease\b/.test(normalized)&&/\b(prepare|draft|create|generate|release notes)\b/.test(normalized);
- const asksCodeChange=!asksPullRequests&&!asksIssues&&/\\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\\b/.test(normalized);
+ const asksCodeChange=!asksPullRequests&&!asksIssues&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
   if(asksCodeChange){
    answer="The GitIntent cloud workspace currently treats repository source files as read-only. I won't create or push commits. I can inspect files, branches, commits, pull requests, issues, releases and workflow runs, and perform supported GitHub API actions after your approval.";
    intent={...intent,kind:"unsupported",destination:"files",confidence:1,explanation:answer,clarificationQuestion:null,relevantPaths:[],proposal:null,provider:"repository-data"};
