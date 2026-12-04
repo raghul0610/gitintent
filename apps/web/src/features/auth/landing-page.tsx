@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowRight, Check, ChevronRight, CircleDot, GitBranch, GitCommitHorizontal, GitMerge, Github, LockKeyhole, ShieldCheck, Sparkles, Workflow, Zap } from "lucide-react";
 import { useAuth } from "./auth-provider";
 import SideRays from "../../components/visuals/side-rays";
+import "./landing-page.css";
 
 const capabilities = [
  { eyebrow: "01 / UNDERSTAND", title: "Start with the outcome.", description: "Describe what needs to happen in plain language. GitIntent reads the objective, repository context and constraints before it proposes a plan.", prompt: "Create an issue for the login timeout and assign it to me.", icon: Sparkles, steps: ["Parse intent", "Resolve repository context", "Identify target issue action"] },
