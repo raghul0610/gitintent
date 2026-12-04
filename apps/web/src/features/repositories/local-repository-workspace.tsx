@@ -4,6 +4,7 @@ import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
 import { RepositoryWorkspace } from "./repository-workspace";
 import { LocalIntentAssistant } from "./local-intent-assistant";
+import { LocalFileEditComposer } from "./local-file-edit-composer";
 import { fetchRepositoryRemotes, refreshLocalRepository } from "./local-agent-client";
 
 type LocalSection = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
@@ -115,7 +116,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
             onRefresh={() => void refresh()}
           />
         </div>
-        <LocalIntentAssistant repository={repository} token={agentToken} onNavigate={setSection} />
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto"><LocalIntentAssistant repository={repository} token={agentToken} onNavigate={setSection} /><LocalFileEditComposer repositoryPath={repository.path} token={agentToken} onCompleted={() => void refresh()} /></div>
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[10px] text-ink-muted">
         <span>Local workspace · Git operations require an approved plan</span>
