@@ -58,16 +58,16 @@ export function askCloudAssistant(
   ref: string,
   request: string,
   provider: string,
-  apiKey: string,
   model: string,
   conversationHistory: CloudAssistantMessage[] = []
 ): Promise<CloudAssistantResponse> {
+  // Provider credentials are account-scoped and decrypted only inside the Edge Function.
+  // Never send a raw API key from the browser for repository-aware assistant requests.
   return invokeAssistantFunction("assistant-intent", "POST", {
     repository_id: repositoryId,
     ref,
     request,
     provider,
-    provider_api_key: apiKey.trim(),
     model: model.trim(),
     conversation_history: conversationHistory.slice(-12)
   });
