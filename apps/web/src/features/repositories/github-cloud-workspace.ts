@@ -26,6 +26,7 @@ async function request<T>(action:string,id:number,params:Record<string,string>={
 }
 export const getCloudTree=(id:number,ref:string)=>request<{entries:CloudTreeEntry[];truncated:boolean}>("workspace-tree",id,{ref});
 export const getCloudBranches=(id:number)=>request<{branches:CloudBranch[]}>("workspace-branches",id);
+export const getCloudCommitAtOrdinal=(id:number,ref:string,ordinal:number)=>request<{commit:CloudCommit|null;total:number;ordinal:number}>("workspace-commit-at",id,{ref,ordinal:String(ordinal)});
 export const getCloudCommits=(id:number,ref:string)=>request<{commits:CloudCommit[]}>("workspace-commits",id,{ref});
 export const getCloudCommitDetails=(id:number,sha:string)=>request<{details:CloudCommitDetails}>("workspace-commit-details",id,{sha});
 export const getCloudFile=(id:number,ref:string,path:string)=>request<{file:CloudFile}>("workspace-file",id,{ref,path});
