@@ -9,7 +9,7 @@ const SUPABASE_SECRET=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??(()=>{try{retur
 const origins=(Deno.env.get("GITINTENT_WEB_ORIGIN")??"http://localhost:5173").split(",").map(x=>x.trim()).filter(Boolean);
 // Allow Vite's alternate localhost ports when 5173 is already occupied.
 // Non-local origins must still be explicitly configured in GITINTENT_WEB_ORIGIN.
-function isAllowedOrigin(origin:string){return origins.includes(origin)||/^https?:\\/\\/(localhost|127\\.0\\.0\\.1):\\d+$/.test(origin)}
+function isAllowedOrigin(origin:string){return origins.includes(origin)||/^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)}
 function json(body:unknown,status=200,origin=origins[0]??"*"){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Vary":"Origin","Cache-Control":"no-store"}})}
 function b64u(bytes:Uint8Array){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_")}
 function len(n:number){return n<128?[n]:n<256?[0x81,n]:[0x82,(n>>8)&255,n&255]}
