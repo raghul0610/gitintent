@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
 import { interpretRepositoryIntent, getAIProviderSettings, saveAIProviderSettings, clearAIProviderSettings } from "./local-agent-client";
@@ -12,19 +12,31 @@ const destinations: Record<string, LocalDestination> = {
 };
 
 export function LocalIntentAssistant({
-  repository, token, onNavigate
+  repository, token, userId, onNavigate
 }: {
   repository: RepositoryStatus;
   token: string;
+  userId: string;
   onNavigate: (section: LocalDestination) => void;
 }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Message[]>([{
-    id: "welcome", role: "assistant",
-    text: `I'm connected to ${repository.name}. I can inspect this local repository, explain its changes, and guide you to supported Git operations. Your files stay on this computer.`
-  }]);
+  const historyKey = `gitintent:assistant-history:${userId}`;
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const saved = window.localStorage.getItem(historyKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Message[];
+        if (Array.isArray(parsed)) return parsed.slice(-100);
+      }
+    } catch { /* Ignore malformed history. */ }
+    return [{ id: "welcome", role: "assistant", text: `I'm connected to ${repository.name}. I can inspect this local repository, explain its changes, and guide you to supported Git operations. Your files stay on this computer.` }];
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem(historyKey, JSON.stringify(messages.slice(-100))); }
+    catch { /* Keep current-session history if storage is unavailable. */ }
+  }, [historyKey, messages]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [provider, setProvider] = useState<"openrouter" | "ollama">("openrouter");
   const [model, setModel] = useState("openai/gpt-4o-mini");
@@ -34,7 +46,7 @@ export function LocalIntentAssistant({
   const [hasSavedKey, setHasSavedKey] = useState(false);
 
   async function openSettings() {
-    setSettingsOpen(value => !value);
+    setSettingsOpen(true);
     setSettingsMessage(null);
     try {
       const config = await getAIProviderSettings(token);
@@ -45,6 +57,12 @@ export function LocalIntentAssistant({
       setSettingsMessage(reason instanceof Error ? reason.message : "Could not load AI settings.");
     }
   }
+
+  useEffect(() => {
+    const open = () => { void openSettings(); };
+    window.addEventListener("gitintent:open-assistant-settings", open);
+    return () => window.removeEventListener("gitintent:open-assistant-settings", open);
+  }, [token]);
 
   async function saveSettings() {
     setSettingsBusy(true);
@@ -136,7 +154,7 @@ export function LocalIntentAssistant({
             <p className="text-[10px] text-ink-muted">Local repository · {repository.name}</p>
           </div>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => void openSettings()} aria-label="AI settings"><Icon name="settings" size="sm" /></Button>
+        
       </header>
 
       {settingsOpen ? (
