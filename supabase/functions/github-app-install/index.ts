@@ -278,6 +278,22 @@ async function createClosePullRequestPlan(a:any,uid:string,repository:any,reposi
  return {id:data.id,number,title:String(pr.title??""),url:String(pr.html_url??""),headSha,targetBranch:branch,status:data.status,expiresAt:data.expires_at,runId:run.data.id};
 }
 
+async function createPullRequestActionPlan(a:any,uid:string,repository:any,branch:string,branchHeadSha:string,pr:any,operationType:"merge-pull-request"|"submit-pull-request-review",payload:any={}){
+ const number=Number(pr.number),headSha=String(pr.head?.sha??""),baseSha=String(pr.base?.sha??"");
+ if(!Number.isSafeInteger(number)||number<=0||! /^[0-9a-f]{40}$/i.test(headSha)||! /^[0-9a-f]{40}$/i.test(baseSha))throw Error("GitHub did not return complete pull request identity data.");
+ if(pr.state!=="open"||pr.merged_at)throw Error("Only an open, unmerged pull request can be changed.");
+ if(pr.draft)throw Error("Draft pull requests cannot be approved or merged. Mark the PR ready for review first.");
+ if(operationType==="merge-pull-request"&&pr.mergeable!==true)throw Error(pr.mergeable===false?"GitHub reports merge conflicts. Resolve them before merging.":"GitHub has not calculated mergeability yet. Refresh the PR and try again.");
+ const action=operationType==="merge-pull-request"?"Merge pull request #"+number:"Submit "+payload.event+" review for pull request #"+number;
+ const summary=action+": "+String(pr.title??"").slice(0,300);
+ const {data,error}=await a.from("cloud_operation_plans").insert({user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,github_repository_id:repository.github_repository_id,repository_full_name:repository.full_name,target_branch:branch,base_commit_sha:branchHeadSha,operation_type:operationType,summary,commit_message:action,files:[],pull_request_number:number,pull_request_head_sha:headSha,operation_payload:{...payload,base_sha:baseSha,title:String(pr.title??""),url:String(pr.html_url??""),draft:Boolean(pr.draft),mergeable:pr.mergeable},status:"awaiting_approval",expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,summary,status,expires_at,pull_request_number,pull_request_head_sha,operation_payload").single();
+ if(error||!data)throw Error("Could not prepare the pull request operation: "+String(error?.message??"database insert returned no row").slice(0,500));
+ const run=await a.from("cloud_operation_runs").insert({user_id:uid,repository_id:repository.id,operation_type:operationType,summary,status:"awaiting_approval"}).select("id").single();
+ if(run.error||!run.data)throw Error("Could not create operation activity record.");
+ await a.from("cloud_operation_plans").update({run_id:run.data.id}).eq("id",data.id).eq("user_id",uid);
+ await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval",action,"Review the exact pull request, head commit and impact. Explicit approval is required.");
+ return {id:data.id,number,title:String(pr.title??""),url:String(pr.html_url??""),headSha,baseSha,status:data.status,expiresAt:data.expires_at,runId:run.data.id,summary};
+}
 async function createIssueOperationPlan(a:any,uid:string,repository:any,branch:string,branchHeadSha:string,operationType:"create-issue"|"update-issue",payload:any,issue:any=null){
  const summary=operationType==="create-issue"?"Create issue: "+payload.title:"Update issue #"+payload.issue_number;
  const {data,error}=await a.from("cloud_operation_plans").insert({user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,github_repository_id:repository.github_repository_id,repository_full_name:repository.full_name,target_branch:branch,base_commit_sha:branchHeadSha,operation_type:operationType,summary:summary.slice(0,500),commit_message:summary.slice(0,200),files:[],operation_payload:payload,issue_number:operationType==="update-issue"?Number(issue.number):null,issue_updated_at:operationType==="update-issue"?issue.updated_at:null,status:"awaiting_approval",expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,summary,target_branch,base_commit_sha,status,expires_at,issue_number").single();
@@ -427,6 +443,8 @@ async function assistantIntent(a:any,uid:string,body:any){
   }
  }else if(asksPullRequests){
  const asksClosePullRequest=asksPullRequests&&/\b(close|shut)\b/.test(normalized);
+  const asksMergePullRequest=asksPullRequests&&/\bmerge\b/.test(normalized);
+  const asksReviewPullRequest=asksPullRequests&&/\b(review|approve|approval|request changes|comment)\b/.test(normalized)&&!asksClosePullRequest&&!asksMergePullRequest;
  const prNumberMatch=normalized.match(/#(\d+)|\b(?:pr|pull request)\s+(\d+)\b/);
   const requestedPrNumber=Number(prNumberMatch?.[1]??prNumberMatch?.[2]??0);
  let pullRequests:any[]=[];
@@ -442,6 +460,29 @@ async function assistantIntent(a:any,uid:string,body:any){
    }
   }
   const openPullRequests=pullRequests.filter((pr:any)=>pr.state==="open"&&!pr.merged_at);
+   if(asksMergePullRequest||asksReviewPullRequest){
+    const target=openPullRequests.find((pr:any)=>Number(pr.number)===requestedPrNumber);
+    if(!target){
+     answer=requestedPrNumber?"Pull request #"+requestedPrNumber+" was not found as an open pull request. No changes were made.":"Specify the exact pull request number, for example: merge PR #123 or approve PR #123.";
+     intent={...intent,kind:"clarification",destination:"pull-requests",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
+    }else{
+     let operationType:"merge-pull-request"|"submit-pull-request-review",payload:any={};
+     if(asksMergePullRequest){operationType="merge-pull-request";payload.merge_method=/\bsquash\b/.test(normalized)?"squash":/\brebase\b/.test(normalized)?"rebase":/\bmerge commit\b/.test(normalized)?"merge":"squash";}
+     else{
+      operationType="submit-pull-request-review";
+      const event=/\b(request changes|requesting changes)\b/.test(normalized)?"REQUEST_CHANGES":/\b(approve|approval)\b/.test(normalized)?"APPROVE":"COMMENT";
+      const bodyMatch=request.match(/(?:review|comment|request changes|approve)(?:\s+on)?\s+(?:pull request|pr)\s+#?\d+\s*[:：-]\s*([\s\S]+)/i);
+      const reviewBody=bodyMatch?.[1]?.trim()??"";
+      if(event!=="APPROVE"&&!reviewBody){answer=event==="REQUEST_CHANGES"?"Add review feedback after the PR number, e.g. request changes on PR #123: explain the blocking issue.":"Add review feedback after the PR number, e.g. comment on PR #123: describe your feedback.";intent={...intent,kind:"clarification",destination:"pull-requests",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};}
+      else{if(reviewBody.length>60000)throw Error("Review body must be 60,000 characters or fewer.");payload={event,...(reviewBody?{body:reviewBody}:{})};}
+     }
+     if(operationType==="merge-pull-request"||payload.event){
+      const plan=await createPullRequestActionPlan(a,uid,repository,ref,headSha,target,operationType,payload),isMerge=operationType==="merge-pull-request";
+      answer=isMerge?"Prepared an approval-required merge of PR #"+plan.number+" using "+payload.merge_method+". The PR is "+plan.headSha.slice(0,7)+" → "+plan.baseSha.slice(0,7)+". No changes have been made. GitHub will revalidate the head, base, mergeability and required checks before merging.":"Prepared an approval-required "+payload.event+" review for PR #"+plan.number+". The review is anchored to head "+plan.headSha.slice(0,7)+". No review has been submitted yet.";
+      intent={...intent,kind:"operation-request",destination:"pull-requests",confidence:1,explanation:answer,clarificationQuestion:null,proposal:{summary:plan.summary,steps:isMerge?["Verify the PR is open, ready for review and mergeable.","Recheck the exact head and base SHAs and CI status.","GitHub enforces repository branch protection and required checks.","Approve to merge using "+payload.merge_method+"."]:["Verify the PR and exact head commit "+plan.headSha.slice(0,7)+".","Submit the "+payload.event+" review"+(payload.body?" with the supplied review text.":".") ,"The review will be visible on GitHub under the connected GitHub App identity."],executable:false,operationType,planId:plan.id,pullRequestNumber:plan.number,pullRequestUrl:plan.url},provider:"repository-data"};
+     }
+    }
+   }else 
   if(asksClosePullRequest){
    let target:any=null;
    if(requestedPrNumber)target=openPullRequests.find((pr:any)=>Number(pr.number)===requestedPrNumber)??null;
@@ -647,6 +688,40 @@ async function approveCloudOperation(a:any,uid:string,body:any){
   const accessToken=await workspaceToken(Number(repository.github_installation_id),Number(repository.github_repository_id));
   const api=repoApiPath(repository.full_name);
   if(repository.full_name!==plan.repository_full_name||Number(repository.github_installation_id)!==Number(plan.installation_id))throw Error("Repository authorization changed. Plan is stale.");
+   if(plan.operation_type==="merge-pull-request"||plan.operation_type==="submit-pull-request-review"){
+    const number=Number(plan.pull_request_number),payload=plan.operation_payload&&typeof plan.operation_payload==="object"?plan.operation_payload:{},expectedHead=String(plan.pull_request_head_sha??""),expectedBase=String(payload.base_sha??"");
+    if(!Number.isSafeInteger(number)||number<=0||! /^[0-9a-f]{40}$/i.test(expectedHead)||! /^[0-9a-f]{40}$/i.test(expectedBase))throw Error("Stored pull request action plan is invalid.");
+    const current=await gh(api+"/pulls/"+number,accessToken);
+    if(Number(current.number)!==number||current.state!=="open"||current.merged_at)throw Error("The pull request is no longer open. No action was taken.");
+    if(current.draft)throw Error("The pull request is now a draft. Mark it ready for review and prepare a new plan.");
+    if(String(current.head?.sha??"")!==expectedHead||String(current.base?.sha??"")!==expectedBase)throw Error("The pull request head or base changed after planning. Prepare a new operation.");
+    if(plan.operation_type==="merge-pull-request"){
+     if(current.mergeable!==true)throw Error(current.mergeable===false?"GitHub reports merge conflicts. No merge was attempted.":"GitHub has not calculated mergeability. Refresh and prepare a new plan.");
+     const method=payload.merge_method;if(!["merge","squash","rebase"].includes(method))throw Error("Stored merge method is invalid.");
+     const checks=await gh(api+"/commits/"+expectedHead+"/check-runs?per_page=100",accessToken),runs=Array.isArray(checks.check_runs)?checks.check_runs:[];
+     const failing=runs.filter((item:any)=>item.status==="completed"&&!["success","neutral","skipped"].includes(String(item.conclusion??"")));
+     const pending=runs.filter((item:any)=>item.status!=="completed"),status=await gh(api+"/commits/"+expectedHead+"/status",accessToken);
+     if(failing.length||status.state==="failure"||status.state==="error")throw Error("The pull request has failing CI checks. Fix them before merging.");
+     if(pending.length||status.state==="pending")throw Error("CI checks are still running. Wait for them to pass before merging.");
+     const merged=await gh(api+"/pulls/"+number+"/merge",accessToken,{method:"PUT",body:JSON.stringify({merge_method:method,sha:expectedHead})});
+     if(merged.merged!==true||! /^[0-9a-f]{40}$/i.test(String(merged.sha??"")))throw Error("GitHub did not confirm the merge: "+String(merged.message??"unknown response"));
+     const verified=await gh(api+"/pulls/"+number,accessToken);
+     if(verified.merged!==true||verified.state!=="closed"||String(verified.merge_commit_sha??"")!==String(merged.sha))throw Error("Merge verification failed. Check GitHub before retrying.");
+     await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
+     if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Pull request merged","Verified merge commit "+merged.sha+" for PR #"+number+".");}
+     return {success:true,pullRequest:{number,title:String(verified.title),state:verified.state,merged:true,url:String(verified.html_url),mergeCommitSha:String(merged.sha)}};
+    }
+    const event=payload.event,bodyText=typeof payload.body==="string"?payload.body:"";
+    if(!["APPROVE","COMMENT","REQUEST_CHANGES"].includes(event)||bodyText.length>60000||(event!=="APPROVE"&&!bodyText.trim()))throw Error("Stored pull request review plan is invalid.");
+    const submitted=await gh(api+"/pulls/"+number+"/reviews",accessToken,{method:"POST",body:JSON.stringify({event,...(bodyText?{body:bodyText}:{})})});
+    if(!Number.isSafeInteger(Number(submitted.id)))throw Error("GitHub did not return a review ID.");
+    const verified=await gh(api+"/pulls/"+number+"/reviews/"+Number(submitted.id),accessToken),expectedState=event==="APPROVE"?"APPROVED":event==="REQUEST_CHANGES"?"CHANGES_REQUESTED":"COMMENTED";
+    if(verified.state!==expectedState)throw Error("GitHub did not confirm the submitted review.");
+    await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
+    if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Pull request review submitted","Verified "+expectedState+" review for PR #"+number+".");}
+    return {success:true,pullRequest:{number,title:String(current.title),state:current.state,url:String(current.html_url),review:{id:Number(submitted.id),state:expectedState}}};
+   }
+
   if(plan.operation_type==="close-pull-request"){
    const number=Number(plan.pull_request_number);
    if(!Number.isSafeInteger(number)||number<=0||! /^[0-9a-f]{40}$/i.test(String(plan.pull_request_head_sha??"")))throw Error("Stored pull request plan is invalid.");
