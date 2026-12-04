@@ -14,7 +14,7 @@ export function LocalIntentAssistant({
   token: string;
   userId: string;
   onNavigate: (section: LocalDestination) => void;
-  onActionComplete: (summary: string) => Promise<void>;
+  onActionComplete: (summary: string, status?: "success" | "error") => Promise<void>;
 }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,7 +101,9 @@ export function LocalIntentAssistant({
       setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: `Updated ${result.path}. The file write was verified and the repository workspace has been refreshed. Review the resulting diff in Changes.` }]);
       onNavigate("changes");
     } catch (reason) {
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The approved file edit failed or could not be verified." }]);
+      const message = reason instanceof Error ? reason.message : "The approved file edit failed or could not be verified.";
+      await onActionComplete(message, "error");
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: message }]);
     } finally { setBusy(false); }
   }
 
@@ -122,7 +124,9 @@ export function LocalIntentAssistant({
       await onActionComplete(result.summary);
       setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.summary + "\\n\\nThe Local Agent verified the resulting Git state, and the workspace has been refreshed." }]);
     } catch (reason) {
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The operation failed or could not be verified." }]);
+      const message = reason instanceof Error ? reason.message : "The operation failed or could not be verified.";
+      await onActionComplete(message, "error");
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: message }]);
     } finally { setBusy(false); }
   }
 
