@@ -41,6 +41,7 @@ export function LandingPage() {
  const { signInWithGitHub, error } = useAuth();
  const [active, setActive] = useState(0);
  const [signingIn, setSigningIn] = useState(false);
+ useEffect(() => { document.documentElement.classList.add("gi-landing-active"); document.body.classList.add("gi-landing-active"); return () => { document.documentElement.classList.remove("gi-landing-active"); document.body.classList.remove("gi-landing-active"); }; }, []);
  useEffect(() => { const id = window.setInterval(() => setActive(value => (value + 1) % capabilities.length), 5200); return () => window.clearInterval(id); }, []);
  async function signIn() { if (signingIn) return; setSigningIn(true); try { await signInWithGitHub(); } catch { setSigningIn(false); } }
  const current = capabilities[active];
@@ -77,6 +78,5 @@ export function LandingPage() {
    <div><GitMerge size={20} /><strong>Traceable outcomes</strong><span>Verify results and retain an auditable operation trail.</span></div>
   </section>
   <section className="gi-final-cta"><div className="gi-cta-glow" /><p className="gi-eyebrow">YOUR REPOSITORIES. YOUR INTENT.</p><h2>Make GitHub work<br /><span>at the speed of thought.</span></h2><button className="gi-github-button" onClick={() => void signIn()} disabled={signingIn}><Github size={19} />{signingIn ? "Connecting to GitHub" : "Get started with GitHub"}<ArrowRight size={16} /></button><p className="gi-cta-note">Sign in to GitIntent. Connect a GitHub App installation when you're ready to choose a repository.</p></section>
-  <div className="gi-bottom-mark"><span>GITINTENT</span><span>INTENT → PLAN → APPROVAL → EXECUTION → VERIFICATION</span></div>
  </main>;
 }
