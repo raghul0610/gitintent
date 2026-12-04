@@ -6,7 +6,7 @@ import {askCloudAssistant} from "./cloud-assistant";
 vi.mock("./cloud-assistant",async(importOriginal)=>({...(await importOriginal<typeof import("./cloud-assistant")>()),askCloudAssistant:vi.fn(),getProviderCredentialStatus:vi.fn().mockResolvedValue({credential:null,encryptionConfigured:false})}));
 const context={repository:"owner/project",branch:"main",defaultBranch:"main",fileCount:24,recentCommits:[{message:"Add login flow",author:"Developer",authoredAt:"2026-12-01T10:00:00Z",sha:"abc123"}]};
 const base={confidence:.9,explanation:"I found the relevant repository area.",clarificationQuestion:null,relevantPaths:[],proposal:null,provider:"rules" as const};
-function setup(){const onNavigate=vi.fn(),onOpenFile=vi.fn(),onSelectCommit=vi.fn().mockReturnValue(true);render(<CloudIntentAssistant repositoryId={123} userId="test-user" repositoryName="owner/project" branch="main" onNavigate={onNavigate} onOpenFile={onOpenFile} onSelectCommit={onSelectCommit}/>);return {onNavigate,onOpenFile,onSelectCommit};}
+function setup(){const onNavigate=vi.fn(),onOpenFile=vi.fn(),onSelectCommit=vi.fn().mockReturnValue(true);render(<CloudIntentAssistant repositoryId={123} userId="test-user" repositoryName="owner/project" branch="main" onNavigate={onNavigate} onOpenFile={onOpenFile} onSelectCommit={onSelectCommit} onActionComplete={vi.fn().mockResolvedValue(undefined)}/>);return {onNavigate,onOpenFile,onSelectCommit};}
 afterEach(cleanup);
 describe("CloudIntentAssistant",()=>{
  it("routes a repository question to the matching workspace",async()=>{
