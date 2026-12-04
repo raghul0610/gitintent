@@ -72,3 +72,17 @@ export function askCloudAssistant(
     conversation_history: conversationHistory.slice(-12)
   });
 }
+
+export interface SharedAssistantMessage { role: "user" | "assistant"; content: string }
+
+export function askSharedAssistant(
+  request: string,
+  context: Record<string, unknown>,
+  conversationHistory: SharedAssistantMessage[] = []
+): Promise<{ answer: string; provider: string; model: string }> {
+  return invokeAssistantFunction("assistant-chat", "POST", {
+    request,
+    context,
+    conversation_history: conversationHistory.slice(-12)
+  });
+}
