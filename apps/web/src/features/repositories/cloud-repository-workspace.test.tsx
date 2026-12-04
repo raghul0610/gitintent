@@ -20,7 +20,7 @@ beforeEach(()=>{
  vi.mocked(getCloudWorkflowRuns).mockResolvedValue({workflowRuns:[{id:9001,name:"CI",displayTitle:"CI",status:"completed",conclusion:"failure",branch:"main",event:"push",createdAt:"2026-12-03T00:00:00Z",url:"https://github.com/owner/project/actions/runs/9001"}]});
  vi.mocked(rerunFailedWorkflowJobs).mockResolvedValue({success:true,workflowRun:{id:9001,name:"CI",displayTitle:"CI",status:"queued",conclusion:null,branch:"main",event:"push",createdAt:"2026-12-03T00:00:00Z",url:"https://github.com/owner/project/actions/runs/9001"}});
  vi.mocked(getCloudFile).mockResolvedValue({file:{path:"src/App.tsx",sha:"blob1",size:20,content:"export default function App() {}",encoding:"utf-8"}});
- vi.mocked(compareCloudBranches).mockResolvedValue({base:"main",head:"feature/demo",status:"ahead",aheadBy:1,behindBy:0,files:[{filename:"src/App.tsx",status:"modified",additions:2,deletions:1,changes:3,patch:"-old\n+new"}]});
+ vi.mocked(compareCloudBranches).mockResolvedValue({base:"main",head:"feature/demo",status:"ahead",aheadBy:1,behindBy:0,files:[{filename:"src/App.tsx",status:"modified",additions:2,deletions:1,changes:3,patch:"-old\\n+new"}]});
 });
 afterEach(cleanup);
 describe("CloudRepositoryWorkspace",()=>{
@@ -33,7 +33,7 @@ describe("CloudRepositoryWorkspace",()=>{
  it("previews a selected source file without enabling edits",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Files"}));
-  fireEvent.click(await screen.findByRole("button",{name:/src\/App\.tsx/}));
+  fireEvent.click(await screen.findByRole("button",{name:/src\\/App\\.tsx/}));
   expect(await screen.findByText("export default function App() {}")).toBeInTheDocument();
   expect(screen.getByText(/read only/)).toBeInTheDocument();
  });
@@ -44,12 +44,12 @@ describe("CloudRepositoryWorkspace",()=>{
   expect(screen.getByText(/parent|root commit/)).toBeInTheDocument();
   expect(screen.getByRole("link",{name:"Open commit on GitHub"})).toHaveAttribute("href","https://github.com/owner/project/commit/abc12345");
  });
- it("exposes the approval-first Operations workspace without offering unsupported cloud mutations",async()=>{
+ it("exposes the approval-first GitHub Operations workspace",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Operations"}));
-  expect(screen.getByRole("heading",{name:"Approval-first cloud operations"})).toBeInTheDocument();
-  expect(screen.getByText(/Ask Intent Assistant to prepare a code change/)).toBeInTheDocument();
-  expect(screen.getByText(/must never claim a local working-tree change/)).toBeInTheDocument();
+  expect(screen.getByRole("heading",{name:"GitHub operations"})).toBeInTheDocument();
+  expect(screen.getByText(/Each supported mutation is prepared by Intent Assistant and requires explicit approval/)).toBeInTheDocument();
+  expect(screen.getByText(/Source browsing is read-only/)).toBeInTheDocument();
  });
  it("requires confirmation before rerunning failed workflow jobs",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
