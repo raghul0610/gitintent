@@ -6,7 +6,7 @@ import { approveCloudOperation, rejectCloudOperation } from "./cloud-operations"
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
 export function CloudIntentAssistant({
-  repositoryId, repositoryName, branch, userId, onNavigate, onOpenFile, onSelectCommit
+  repositoryId, repositoryName, branch, userId, onNavigate, onOpenFile, onSelectCommit, onActionComplete
 }: {
   repositoryId: number;
   userId: string;
@@ -15,6 +15,7 @@ export function CloudIntentAssistant({
   onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "issues" | "releases" | "actions" | "operations") => void;
   onOpenFile: (path: string) => void;
   onSelectCommit: (oneBasedIndex: number) => boolean;
+  onActionComplete: () => Promise<void>;
 }) {
   const [input, setInput] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -106,6 +107,7 @@ export function CloudIntentAssistant({
     setBusy(true); setError(null);
     try {
       const result = await approveCloudOperation(planId);
+      await onActionComplete();
       const text = result.release ? (result.release.draft ? `Draft release ${result.release.tagName} was created and verified. It has not been published.\\n${result.release.url}` : `Release ${result.release.tagName} was published and verified.\\n${result.release.url}`) : result.issue ? `Issue #${result.issue.number} was verified on GitHub: ${result.issue.title} (${result.issue.state}).\\n${result.issue.url}` : result.pullRequest ? (result.pullRequest.merged ? `Pull request #${result.pullRequest.number} was merged and verified. Merge commit: ${result.pullRequest.mergeCommitSha?.slice(0,7) ?? "verified"}.\\n${result.pullRequest.url}` : result.pullRequest.review ? `Review ${result.pullRequest.review.state} was submitted and verified for pull request #${result.pullRequest.number}.\\n${result.pullRequest.url}` : `Pull request #${result.pullRequest.number} was successfully closed: ${result.pullRequest.title}.\\n${result.pullRequest.url}`) : "The approved operation completed.";
       resolvePlanInChat(planId);
       setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text }]);
