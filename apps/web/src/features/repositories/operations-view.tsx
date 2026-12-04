@@ -182,18 +182,6 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
         ["Set upstream", "Configure the upstream branch for tracking.", "Planned"]
       ]
     },
-    {
-      title: "GitHub and collaboration",
-      items: [
-        ["Fork repository", "Create your own GitHub copy of another repository.", "Phase 8"],
-        ["Create pull request", "Propose merging a branch into a target branch.", "Phase 8"],
-        ["Review pull request", "Comment, approve, or request changes.", "Phase 8"],
-        ["Merge pull request", "Merge an approved pull request on GitHub.", "Phase 8"],
-        ["Create / manage issues", "Create, assign, label, close, or reopen issues.", "Phase 8"],
-        ["Publish release", "Create a GitHub release and attach release notes.", "Phase 8"],
-        ["Run / rerun Actions", "Inspect workflow runs and rerun failed jobs.", "Phase 8"]
-      ]
-    }
   ] as const;
 
   return (
@@ -207,7 +195,7 @@ export function OperationsView({ path, token, onRefresh }: OperationsViewProps) 
           <div className="flex flex-wrap gap-2 text-[10px]">
             <Badge tone="success">Available</Badge>
             <Badge tone="warning">Planned</Badge>
-            <Badge tone="info">Phase 8</Badge>
+            
           </div>
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
