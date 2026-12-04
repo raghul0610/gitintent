@@ -50,7 +50,7 @@ export function LocalIntentAssistant({
     setSettingsBusy(true);
     setSettingsMessage(null);
     try {
-      const config = await saveAIProviderSettings(token, {
+      await saveAIProviderSettings(token, {
         provider, model: model.trim(),
         ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {})
       });
