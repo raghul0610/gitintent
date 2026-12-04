@@ -207,12 +207,13 @@ export async function executeLocalFileEdit(repositoryPath: string, planId: unkno
     await rename(temporary, current.file);
     await rm(backup, { force: true });
     backupCreated = false;
-  } catch {
+  } catch (error) {
     if (backupCreated) {
       await rm(current.file, { force: true }).catch(() => undefined);
       await rename(backup, current.file).catch(() => undefined);
     }
     await rm(temporary, { force: true }).catch(() => undefined);
+    if (error instanceof GitIntegrationError) throw error;
     throw new GitIntegrationError("FILE_WRITE_FAILED", "The approved edit could not be safely written. The original file was restored when possible.", 500);
   }
 
