@@ -33,7 +33,7 @@ describe("CloudRepositoryWorkspace",()=>{
  it("previews a selected source file without enabling edits",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Files"}));
-  fireEvent.click(await screen.findByRole("button",{name:/src\\/App\\.tsx/}));
+  fireEvent.click(await screen.findByRole("button",{name:/src\/App\.tsx/}));
   expect(await screen.findByText("export default function App() {}")).toBeInTheDocument();
   expect(screen.getByText(/read only/)).toBeInTheDocument();
  });
