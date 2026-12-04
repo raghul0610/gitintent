@@ -1,4 +1,4 @@
-import type { GitBranch, GitCommit, GitDiff, GitOperation, GitOperationPlan, GitOperationResult, GitRemote, GitStash, GitTag, InterpretedIntent, LocalAgentHealth, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { GitBranch, GitCommit, GitDiff, GitOperation, GitOperationPlan, GitOperationResult, GitRemote, GitStash, GitTag, InterpretedIntent, LocalAgentHealth, LocalFileEditPlan, LocalFileEditResult, RepositoryStatus } from "@gitintent/shared-contracts";
 
 const LOCAL_AGENT_BASE_URL = "http://127.0.0.1:4317";
 
@@ -156,6 +156,30 @@ export async function rejectRepositoryOperationPlan(path: string, token: string,
   await request<{ rejected: boolean }>("/v1/repositories/operations/reject", {
     token,
     body: { path, planId }
+  });
+}
+
+export async function createLocalFileEditPlan(
+  path: string, token: string, filePath: string, requestText: string
+): Promise<LocalFileEditPlan> {
+  const result = await request<{ plan: LocalFileEditPlan }>("/v1/repositories/file-edits/plan", {
+    token, body: { path, filePath, request: requestText }
+  });
+  return result.plan;
+}
+
+export async function executeLocalFileEditPlan(
+  path: string, token: string, planId: string
+): Promise<LocalFileEditResult> {
+  const result = await request<{ result: LocalFileEditResult }>("/v1/repositories/file-edits/execute", {
+    token, body: { path, planId, approved: true }
+  });
+  return result.result;
+}
+
+export async function rejectLocalFileEditPlan(path: string, token: string, planId: string): Promise<void> {
+  await request<{ rejected: boolean }>("/v1/repositories/file-edits/reject", {
+    token, body: { path, planId }
   });
 }
 
