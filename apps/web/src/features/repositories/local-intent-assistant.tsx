@@ -153,7 +153,7 @@ export function LocalIntentAssistant({
         const source = await fetchLocalFileForEdit(repository.path, token, requestedPath);
         const history = messages.filter(message => message.id !== "welcome").slice(-12).map(message => ({ role: message.role, content: message.text }));
         const generated = await askSharedFileEdit(request, { path: source.path, currentFileContent: source.content }, history);
-        const plan = await createLocalFileEditProposalPlan(repository.path, token, source.path, generated.proposal.summary, generated.proposal.content);
+        const plan = await createLocalFileEditProposalPlan(repository.path, token, source.path, generated.proposal.summary, generated.proposal.content, source.contentHash);
         setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "I inspected " + source.path + " and prepared a complete-file proposal using your shared assistant provider. Nothing has been written. Review the before-and-after content and approve or reject it below.", editPlan: plan }]);
       } catch (reason) {
         setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not prepare the requested file edit." }]);
