@@ -26,6 +26,7 @@ export function AppShell() {
     const next = !soundEnabled;
     setSoundEnabled(next);
     window.localStorage.setItem("gitintent:click-sounds", next ? "on" : "off");
+    if (next) window.dispatchEvent(new Event("gitintent:preview-sound"));
   }
 
   useEffect(() => {
