@@ -3,11 +3,11 @@ import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import type {ConnectedRepository} from "../auth/connected-repositories";
 import {CloudRepositoryWorkspace} from "./cloud-repository-workspace";
-import {getCloudBranches,getCloudCommits,getCloudFile,getCloudPullRequests,getCloudTree,compareCloudBranches} from "./github-cloud-workspace";
+import {getCloudBranches,getCloudCommits,getCloudFile,getCloudPullRequests,getCloudTree,compareCloudBranches,getCloudIssues,getCloudReleases,getCloudWorkflowRuns,rerunFailedWorkflowJobs} from "./github-cloud-workspace";
 vi.mock("../../components/layout/operation-activity-bar",()=>({OperationActivityBar:()=>null}));
 vi.mock("./github-cloud-workspace",async(importOriginal)=>({
  ...(await importOriginal<typeof import("./github-cloud-workspace")>()),
- getCloudBranches:vi.fn(),getCloudCommits:vi.fn(),getCloudFile:vi.fn(),getCloudPullRequests:vi.fn(),getCloudTree:vi.fn(),compareCloudBranches:vi.fn()
+ getCloudBranches:vi.fn(),getCloudCommits:vi.fn(),getCloudFile:vi.fn(),getCloudPullRequests:vi.fn(),getCloudTree:vi.fn(),compareCloudBranches:vi.fn(),getCloudIssues:vi.fn(),getCloudReleases:vi.fn(),getCloudWorkflowRuns:vi.fn(),rerunFailedWorkflowJobs:vi.fn()
 }));
 const repository:ConnectedRepository={id:"row",github_repository_id:123,github_installation_id:456,full_name:"owner/project",owner_login:"owner",repository_name:"project",default_branch:"main",visibility:"private",html_url:"https://github.com/owner/project",created_at:"2026-12-02T00:00:00Z",updated_at:"2026-12-02T00:00:00Z"};
 beforeEach(()=>{
@@ -15,6 +15,10 @@ beforeEach(()=>{
  vi.mocked(getCloudTree).mockResolvedValue({entries:[{path:"src/App.tsx",type:"blob",size:20,sha:"blob1"},{path:"README.md",type:"blob",size:10,sha:"blob2"}],truncated:false});
  vi.mocked(getCloudCommits).mockResolvedValue({commits:[{sha:"abc12345",shortSha:"abc1234",message:"Initial commit",author:"Developer",authoredAt:"2026-12-01T00:00:00Z",url:"https://github.com/owner/project/commit/abc12345",parents:[]}]});
  vi.mocked(getCloudPullRequests).mockResolvedValue({pullRequests:[]});
+ vi.mocked(getCloudIssues).mockResolvedValue({issues:[]});
+ vi.mocked(getCloudReleases).mockResolvedValue({releases:[]});
+ vi.mocked(getCloudWorkflowRuns).mockResolvedValue({workflowRuns:[{id:9001,name:"CI",displayTitle:"CI",status:"completed",conclusion:"failure",branch:"main",event:"push",createdAt:"2026-12-03T00:00:00Z",url:"https://github.com/owner/project/actions/runs/9001"}]});
+ vi.mocked(rerunFailedWorkflowJobs).mockResolvedValue({success:true,workflowRun:{id:9001,name:"CI",displayTitle:"CI",status:"queued",conclusion:null,branch:"main",event:"push",createdAt:"2026-12-03T00:00:00Z",url:"https://github.com/owner/project/actions/runs/9001"}});
  vi.mocked(getCloudFile).mockResolvedValue({file:{path:"src/App.tsx",sha:"blob1",size:20,content:"export default function App() {}",encoding:"utf-8"}});
  vi.mocked(compareCloudBranches).mockResolvedValue({base:"main",head:"feature/demo",status:"ahead",aheadBy:1,behindBy:0,files:[{filename:"src/App.tsx",status:"modified",additions:2,deletions:1,changes:3,patch:"-old\n+new"}]});
 });
@@ -46,6 +50,15 @@ describe("CloudRepositoryWorkspace",()=>{
   expect(screen.getByRole("heading",{name:"Approval-first cloud operations"})).toBeInTheDocument();
   expect(screen.getByText(/Ask Intent Assistant to prepare a code change/)).toBeInTheDocument();
   expect(screen.getByText(/must never claim a local working-tree change/)).toBeInTheDocument();
+ });
+ it("requires confirmation before rerunning failed workflow jobs",async()=>{
+  render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Actions"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Rerun failed jobs"}));
+  expect(screen.getByText(/Rerun failed jobs for run #9001/)).toBeInTheDocument();
+  expect(rerunFailedWorkflowJobs).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Confirm rerun"}));
+  await waitFor(()=>expect(rerunFailedWorkflowJobs).toHaveBeenCalledWith(123,9001));
  });
  it("compares a selected branch with the default branch",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
