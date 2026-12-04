@@ -93,5 +93,17 @@ const iconSizes = { sm: 14, md: 16, lg: 20 } as const;
 
 export function Icon({ name, size = "md", className, strokeWidth = 1.8 }: IconProps) {
   const Component = ICONS[name];
+
+  if (!Component) {
+    console.error("[GitIntent] Invalid icon configuration:", {
+      requestedName: name,
+      availableNames: Object.keys(ICONS),
+      resolvedComponent: Component
+    });
+
+    // Keep the surrounding UI usable while the invalid icon is diagnosed.
+    return <AlertCircle size={iconSizes[size]} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
+  }
+
   return <Component size={iconSizes[size]} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
 }
