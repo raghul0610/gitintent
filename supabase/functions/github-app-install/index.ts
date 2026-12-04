@@ -112,7 +112,7 @@ async function workspaceRequest(action:string,a:any,uid:string,url:URL){
   const current=await gh(api+"/actions/runs/"+runId,accessToken);
   if(Number(current.id)!==runId)throw Error("GitHub returned a different workflow run.");
   if(current.status!=="completed"||!["failure","timed_out"].includes(String(current.conclusion??"")))throw Error("Only completed workflow runs with failed or timed-out jobs can be rerun.");
-  const rerun=await gh(api+"/actions/runs/"+runId+"/rerun-failed-jobs",accessToken,{method:"POST",body:JSON.stringify({})});
+  await gh(api+"/actions/runs/"+runId+"/rerun-failed-jobs",accessToken,{method:"POST",body:JSON.stringify({})});
   const verified=await gh(api+"/actions/runs/"+runId,accessToken);
   if(!["queued","in_progress","completed"].includes(String(verified.status??"")))throw Error("GitHub did not confirm the workflow rerun request.");
   return {success:true,workflowRun:{id:runId,name:String(verified.name??"Workflow"),displayTitle:String(verified.display_title??verified.name??"Workflow run"),status:String(verified.status??"unknown"),conclusion:typeof verified.conclusion==="string"?verified.conclusion:null,branch:String(verified.head_branch??""),event:String(verified.event??""),createdAt:String(verified.created_at??""),url:String(verified.html_url??"")}};
