@@ -86,3 +86,16 @@ export function askSharedAssistant(
     conversation_history: conversationHistory.slice(-12)
   });
 }
+
+export function askSharedFileEdit(
+  request: string,
+  context: { path: string; currentFileContent: string },
+  conversationHistory: SharedAssistantMessage[] = []
+): Promise<{ proposal: { summary: string; content: string }; provider: string; model: string }> {
+  return invokeAssistantFunction("assistant-chat", "POST", {
+    task: "file-edit",
+    request,
+    context,
+    conversation_history: conversationHistory.slice(-12)
+  });
+}
