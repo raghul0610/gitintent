@@ -2,8 +2,7 @@ import { useState } from "react";
 import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Surface } from "../../components/ui";
 import { getCloudFile } from "./github-cloud-workspace";
-import { generateCloudFileEdit, type CloudOperationPlan } from "./cloud-operations";
-import { createGitOperationRouter } from "./operation-router";
+import { approveCloudOperation, createCloudOperationPlan, generateCloudFileEdit, rejectCloudOperation, type CloudOperationPlan } from "./cloud-operations";
 
 export function CloudOperationComposer({ repository, branch, onCompleted }: {
   repository: ConnectedRepository; branch: string; onCompleted: () => void;
@@ -19,15 +18,6 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
   const [original, setOriginal] = useState("");
   const [expectedSha, setExpectedSha] = useState<string | null>(null);
   const [plan, setPlan] = useState<CloudOperationPlan | null>(null);
-  const operationRouter = createGitOperationRouter({});
-
-  function cloudRequest() {
-    return { target: "github-cloud" as const, operation: {
-      type: "cloud-file-commit" as const, repositoryId: repository.github_repository_id, branch,
-      summary: summary.trim(), commitMessage: commitMessage.trim(),
-      files: [{ path: path.trim(), content, expectedSha }]
-    } };
-  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -58,8 +48,13 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
     if (!path.trim() || !summary.trim() || !commitMessage.trim() || content === original || expectedSha === null) return;
     setBusy(true); setError(null); setNotice(null);
     try {
-      const result = await operationRouter.createPlan(cloudRequest());
-      if (!("plan" in result)) throw new Error("The cloud operation router returned an invalid plan.");
+      const result = await createCloudOperationPlan({
+        repositoryId: repository.github_repository_id,
+        branch,
+        summary: summary.trim(),
+        commitMessage: commitMessage.trim(),
+        files: [{ path: path.trim(), content, expectedSha }]
+      });
       setPlan(result.plan);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not prepare the cloud operation.");
@@ -68,7 +63,7 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
   async function reject() {
     if (!plan) return;
     setBusy(true); setError(null);
-    try { await operationRouter.rejectPlan(cloudRequest(), plan.id); setPlan(null); setNotice("Plan rejected. No repository changes were made."); }
+    try { await rejectCloudOperation(plan.id); setPlan(null); setNotice("Plan rejected. No repository changes were made."); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not reject the plan."); }
     finally { setBusy(false); }
   }
@@ -76,7 +71,7 @@ export function CloudOperationComposer({ repository, branch, onCompleted }: {
     if (!plan) return;
     setBusy(true); setError(null); setNotice(null);
     try {
-      const result = await operationRouter.executePlan(cloudRequest(), plan.id, true);
+      const result = await approveCloudOperation(plan.id);
       if (!("commit" in result) || !result.commit?.sha || !result.commit.branch || !result.commit.url) {
         throw new Error("The operation completed without a verified commit response. Refresh the repository before retrying.");
       }
