@@ -7,6 +7,8 @@ import type { IntentProviderConfig } from "./intent.js";
 const MAX_FILE_BYTES = 512 * 1024;
 const PLAN_TTL_MS = 5 * 60 * 1000;
 const MAX_PENDING_PLANS = 50;
+const SENSITIVE_FILE_NAMES = new Set(["id_rsa", "id_ed25519", "credentials", "secrets", ".npmrc", ".pypirc"]);
+const SENSITIVE_FILE_SUFFIXES = [".pem", ".key", ".p12", ".pfx"];
 
 export interface LocalFileEditPlan {
   id: string;
@@ -51,6 +53,13 @@ async function resolveTextFile(repositoryPath: string, requestedFilePath: unknow
   }
   const relativePath = requestedFilePath.trim().replace(/\\/g, "/");
   const segments = relativePath.split("/");
+  const lowerName = segments[segments.length - 1]?.toLowerCase() ?? "";
+  if (SENSITIVE_FILE_NAMES.has(lowerName) || lowerName === ".env" || lowerName.startsWith(".env.") || SENSITIVE_FILE_SUFFIXES.some(suffix => lowerName.endsWith(suffix))) {
+    throw new GitIntegrationError("SENSITIVE_FILE_BLOCKED", "This file may contain credentials or secrets and cannot be sent to an AI provider.", 403);
+  }
+  if (segments.some(part => ["node_modules", ".next", "dist", "build", "coverage"].includes(part.toLowerCase()))) {
+    throw new GitIntegrationError("GENERATED_FILE_BLOCKED", "Generated and dependency directories cannot be edited through the Local Agent.", 403);
+  }
   if (relativePath.startsWith("/") || /^[A-Za-z]:/.test(relativePath) || segments.some((part) => !part || part === "." || part === "..") ||
       segments.some((part) => part.toLowerCase() === ".git")) {
     throw new GitIntegrationError("INVALID_FILE_PATH", "The file path must stay inside the repository and cannot target Git metadata.", 400);
@@ -74,7 +83,7 @@ async function resolveTextFile(repositoryPath: string, requestedFilePath: unknow
   }
   const details = await lstat(canonicalFile);
   const targetDetails = await stat(canonicalFile);
-  if (details.isSymbolicLink() || !targetDetails.isFile()) {
+  if (details.isSymbolicLink() || !targetDetails.isFile() || targetDetails.nlink > 1) {
     throw new GitIntegrationError("FILE_NOT_REGULAR", "Only regular, non-symlink files can be edited.", 400);
   }
   if (targetDetails.size > MAX_FILE_BYTES) {
@@ -191,6 +200,8 @@ export async function executeLocalFileEdit(repositoryPath: string, planId: unkno
   let backupCreated = false;
   try {
     await writeFile(temporary, stored.plan.proposedContent, { encoding: "utf8", mode: stored.mode, flag: "wx" });
+    const latestContent = await readFile(current.file, "utf8");
+    if (hash(latestContent) !== stored.originalHash) throw new GitIntegrationError("EDIT_FILE_CHANGED", "The file changed immediately before the write. Generate a fresh proposal.", 409);
     await rename(current.file, backup);
     backupCreated = true;
     await rename(temporary, current.file);
