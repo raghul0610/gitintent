@@ -6,7 +6,7 @@ import { approveCloudOperation, rejectCloudOperation } from "./cloud-operations"
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
 export function CloudIntentAssistant({
-  repositoryId, repositoryName, branch, userId, onNavigate, onOpenFile, onSelectCommit, onActionComplete
+  repositoryId, repositoryName, branch, userId, onNavigate, onOpenFile, onSelectCommit, onSwitchBranch, onActionComplete
 }: {
   repositoryId: number;
   userId: string;
@@ -14,7 +14,8 @@ export function CloudIntentAssistant({
   branch: string;
   onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "issues" | "releases" | "actions" | "operations") => void;
   onOpenFile: (path: string) => void;
-  onSelectCommit: (oneBasedIndex: number) => boolean;
+  onSelectCommit: (oneBasedIndex: number) => Promise<boolean>;
+  onSwitchBranch: (branchName: string) => boolean;
   onActionComplete: () => Promise<void>;
 }) {
   const [input, setInput] = useState("");
@@ -148,14 +149,20 @@ export function CloudIntentAssistant({
       await rejectAssistantOperation(pendingPlanId);
       return;
     }
+    const branchMatch = request.match(/\b(?:switch|change|checkout|browse|open)\s+(?:the\s+)?(?:browsing\s+)?branch\s+(?:to\s+)?["'“]?([a-zA-Z0-9._/-]+)["'”]?\s*$/i);
+    if (branchMatch) {
+      const switched = onSwitchBranch(branchMatch[1]);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: switched ? `Browsing branch changed to ${branchMatch[1]} and repository data is reloading.` : `I couldn't find an exact branch named "${branchMatch[1]}". No branch was changed.` }]);
+      return;
+    }
     const ordinalWords: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
-    const commitMatch = request.match(/(?:\b(?:show|open|view|select|inspect|go to)\s+(?:the\s+)?(?:(\d+)(?:st|nd|rd|th)?|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\s+commit\b|\b(?:(\d+)(?:st|nd|rd|th)?|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\s+commit\b)/i);
-    const commitIndex = commitMatch ? Number(commitMatch[1] ?? (ordinalWords[(commitMatch[2] ?? "").toLowerCase()] || commitMatch[3]) ?? ordinalWords[(commitMatch[4] ?? "").toLowerCase()]) : 0;
+    const commitMatch = request.match(/(?:\b(?:show|open|view|select|inspect|go to|navigate to)\s+(?:the\s+)?(?:(\d+)(?:st|nd|rd|th)?|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\s+commit\b|\b(?:(\d+)(?:st|nd|rd|th)?|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\s+commit\b)/i);
+    const commitIndex = commitMatch ? Number(commitMatch[1] ?? ordinalWords[(commitMatch[2] ?? "").toLowerCase()] ?? commitMatch[3] ?? ordinalWords[(commitMatch[4] ?? "").toLowerCase()] ?? 0) : 0;
     if (commitIndex > 0) {
       setBusy(true);
       try {
-        const opened = onSelectCommit(commitIndex);
-        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: opened ? `Opened commit ${commitIndex} in the Commit graph and selected its details.` : `I couldn't open commit ${commitIndex}: that commit isn't in the currently loaded history. Load more history or choose a smaller position.` }]);
+        const opened = await onSelectCommit(commitIndex);
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: opened ? `Opened the ${commitIndex}th commit chronologically from the beginning of the branch, including its changed files and diff.` : `I couldn't find commit ${commitIndex} in the branch history. No commit was selected.` }]);
       } finally { setBusy(false); }
       return;
     }
