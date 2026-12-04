@@ -149,6 +149,7 @@ export function AppShell() {
           {mode === "local" && localRepository ? <Badge tone="success">Local · {localRepository.name}</Badge> : null}
           {mode === "cloud" && repository ? <Badge tone="success">{repository.repository_name}</Badge> : null}
           <span className="hidden max-w-44 truncate text-xs text-ink-muted lg:inline" title={user?.email ?? undefined}>{user?.email}</span>
+          <Button variant="ghost" size="sm" onClick={() => window.dispatchEvent(new Event("gitintent:open-assistant-settings"))}><Icon name="settings" size="sm" /> Assistant settings</Button>
           <Button variant="ghost" size="sm" onClick={() => void signOut().catch(() => undefined)}>Sign out</Button>
         </div>
       </header>
@@ -159,7 +160,7 @@ export function AppShell() {
         </main>
       ) : mode === "local" && localRepository && localToken ? (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3 sm:p-4 lg:p-5">
-          <LocalRepositoryWorkspace repository={localRepository} agentToken={localToken} onDisconnect={disconnectLocal} cloudRepository={repository} onOpenCloudRepository={() => switchMode("cloud")} />
+          <LocalRepositoryWorkspace repository={localRepository} agentToken={localToken} userId={user?.id ?? "anonymous"} onDisconnect={disconnectLocal} cloudRepository={repository} onOpenCloudRepository={() => switchMode("cloud")} />
         </main>
       ) : mode === "cloud" && selecting ? (
         <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
@@ -179,7 +180,7 @@ export function AppShell() {
         </main>
       ) : mode === "cloud" && repository ? (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3 sm:p-4 lg:p-5">
-          <CloudRepositoryWorkspace repository={repository} onSwitchRepository={switchRepository} />
+          <CloudRepositoryWorkspace repository={repository} userId={user?.id ?? "anonymous"} onSwitchRepository={switchRepository} />
         </main>
       ) : (
         <main className="flex min-w-0 flex-1 items-center justify-center p-6">
