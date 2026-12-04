@@ -64,6 +64,24 @@ describe("approved local file edits", () => {
     await expect(planLocalFileEdit(repositoryPath, "missing.ts", "edit", provider)).rejects.toMatchObject({ code: "FILE_NOT_FOUND" });
   });
 
+  it("blocks credential files and generated directories before contacting the model", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await writeFile(join(repositoryPath, ".env"), "API_KEY=secret");
+    await expect(planLocalFileEdit(repositoryPath, ".env", "change it", provider)).rejects.toMatchObject({ code: "SENSITIVE_FILE_BLOCKED" });
+    await expect(planLocalFileEdit(repositoryPath, "node_modules/package/index.js", "change it", provider)).rejects.toMatchObject({ code: "GENERATED_FILE_BLOCKED" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a final-component symbolic link", async () => {
+    const target = join(repositoryPath, "target.ts");
+    const link = join(repositoryPath, "linked.ts");
+    await writeFile(target, "export const value = 1;\\n");
+    const { symlink } = await import("node:fs/promises");
+    await symlink(target, link);
+    await expect(planLocalFileEdit(repositoryPath, "linked.ts", "change it", provider)).rejects.toMatchObject({ code: "FILE_NOT_REGULAR" });
+  });
+
   it("invalidates a rejected plan", async () => {
     mockProposal("export const value = 2;\n");
     const plan = await planLocalFileEdit(repositoryPath, "example.ts", "Change value to 2", provider);
