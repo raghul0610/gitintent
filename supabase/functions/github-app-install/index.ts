@@ -63,6 +63,23 @@ async function workspaceRequest(action:string,a:any,uid:string,url:URL){
   const result=await gh(api+"/branches?per_page=100",accessToken);
   return {branches:(result??[]).map((item:any)=>({name:item.name,protected:Boolean(item.protected),commit:{sha:item.commit?.sha??"",message:item.commit?.commit?.message??"",authoredAt:item.commit?.commit?.author?.date??null}}))};
  }
+ if(action==="workspace-commit-at"){
+  const ref=(url.searchParams.get("ref")??"").trim();
+  const ordinal=Number(url.searchParams.get("ordinal"));
+  if(!ref||ref.length>255||!Number.isSafeInteger(ordinal)||ordinal<1||ordinal>10000)throw Error("A valid branch and commit ordinal (1–10,000) are required.");
+  const history:any[]=[];
+  for(let page=1;page<=100;page++){
+   const batch=await gh(api+"/commits?sha="+encodeURIComponent(ref)+"&per_page=100&page="+page,accessToken);
+   if(!Array.isArray(batch)||batch.length===0)break;
+   history.push(...batch);
+   if(batch.length<100)break;
+  }
+  if(history.length>=10000)throw Error("This branch has more than 10,000 commits. Narrow the history before using ordinal navigation.");
+  history.sort((a:any,b:any)=>String(a.commit?.author?.date??"").localeCompare(String(b.commit?.author?.date??""))||String(a.sha).localeCompare(String(b.sha)));
+  const item=history[ordinal-1];
+  if(!item)return {commit:null,total:history.length,ordinal};
+  return {commit:{sha:item.sha,shortSha:String(item.sha??"").slice(0,7),message:item.commit?.message??"",author:item.commit?.author?.name??item.author?.login??"Unknown author",authoredAt:item.commit?.author?.date??null,url:item.html_url??"",parents:(item.parents??[]).map((parent:any)=>parent.sha)},total:history.length,ordinal};
+ }
  if(action==="workspace-commits"){
   if(!ref||ref.length>255)throw Error("A valid branch or ref is required.");
   const result=await gh(api+"/commits?sha="+encodeURIComponent(ref)+"&per_page=30",accessToken);
