@@ -209,8 +209,20 @@ export function LocalIntentAssistant({
     if (/\b(stage|add)\b.*\b(all|everything|modified|changes|files)\b/i.test(request)) {
       setBusy(true);
       try {
+        const files = repository.changes.filter(change => change.worktreeStatus !== " " && change.worktreeStatus !== "").slice(0, 20);
+        const patches = await Promise.all(files.map(async change => {
+          if (change.kind === "untracked") return { path: change.path, patch: "Untracked file: its contents will be staged as a new file." };
+          try {
+            const diff = await fetchRepositoryDiff(repository.path, token, "working", change.path);
+            return { path: change.path, patch: diff.patch || "No working-tree patch returned." };
+          } catch (reason) {
+            return { path: change.path, patch: reason instanceof Error ? reason.message : "Could not load this file diff." };
+          }
+        }));
         const plan = await createRepositoryOperationPlan(repository.path, token, { type: "stage-all" });
-        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: `I prepared a stage-all plan for ${repository.counts.unstaged + repository.counts.untracked} unstaged or untracked file(s). Review the plan and approve it here. Nothing has been staged yet.`, plan }]);
+        const review = patches.map(item => "FILE: " + item.path + "\\n" + item.patch).join("\\n\\n");
+        const text = "I inspected the unstaged working tree and prepared a stage-all plan for " + (repository.counts.unstaged + repository.counts.untracked) + " file(s).\\n\\nAffected files:\\n" + (files.length ? files.map(file => "• " + file.path).join("\\n") : "No unstaged or untracked files were found.") + (review ? "\\n\\nFile diffs:\\n" + review : "") + (repository.changes.length > 20 ? "\\n\\nShowing the first 20 files." : "") + "\\n\\nNothing has been staged yet. Approve the plan below to continue.";
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text, plan }]);
       } catch (reason) {
         setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not prepare the staging plan." }]);
       } finally { setBusy(false); }
