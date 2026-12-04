@@ -98,3 +98,33 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Consistent orange scrollbars across the workspace and nested panels. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #f97316 #171717;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #171717;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #f97316;
+  border: 2px solid #171717;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #fb923c;
+}
+
+*::-webkit-scrollbar-corner {
+  background: #171717;
+}
