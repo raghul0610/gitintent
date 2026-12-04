@@ -52,7 +52,19 @@ export function CloudIntentAssistant({
   }, []);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" }); }, [messages, busy]);
-  useEffect(() => { const open = () => setSettingsOpen(true); window.addEventListener("gitintent:open-assistant-settings", open); return () => window.removeEventListener("gitintent:open-assistant-settings", open); }, []);
+  useEffect(() => {
+    const open = () => {
+      setSettingsOpen(true);
+      setCredentialMessage(null);
+      void getProviderCredentialStatus().then(({ credential, encryptionConfigured: ready }) => {
+        setEncryptionConfigured(ready);
+        setSavedCredential(credential);
+        if (credential) { setProvider(credential.provider); setModel(credential.model); }
+      }).catch(reason => setCredentialMessage(reason instanceof Error ? reason.message : "Could not load shared assistant settings."));
+    };
+    window.addEventListener("gitintent:open-assistant-settings", open);
+    return () => window.removeEventListener("gitintent:open-assistant-settings", open);
+  }, []);
 
   async function saveKey() {
     if (!providerApiKey.trim() || credentialBusy) return;
