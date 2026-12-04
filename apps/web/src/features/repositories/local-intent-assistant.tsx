@@ -141,8 +141,8 @@ export function LocalIntentAssistant({
     setInput("");
     setError(null);
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
-    const requestedPath = request.match(/(?:^|[\\s\\x60])((?:[\\w.-]+\\/)*[\\w.-]+\\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\\s\\x60])/i)?.[1];
-    const codeEditRequest = /\\b(create|write|edit|modify|update|implement|fix|refactor)\\b/i.test(request) && (Boolean(requestedPath) || /\\b(file|code|component|function|class|page|endpoint|stylesheet|bug|feature)\\b/i.test(request));
+    const requestedPath = request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1];
+    const codeEditRequest = /\b(create|write|edit|modify|update|implement|fix|refactor)\b/i.test(request) && (Boolean(requestedPath) || /\b(file|code|component|function|class|page|endpoint|stylesheet|bug|feature)\b/i.test(request));
     if (codeEditRequest) {
       if (!requestedPath) {
         setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "I can prepare a code edit directly from chat. Include the exact repository-relative file path, for example: update apps/web/src/App.tsx to add form validation. I will inspect the file and show the proposed replacement before asking for approval." }]);
