@@ -1,6 +1,6 @@
 import { supabase } from "../auth/supabase";
 
-export type CloudAssistantDestination = "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "general";
+export type CloudAssistantDestination = "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "issues" | "releases" | "actions" | "general";
 export interface CloudAssistantIntent {
   kind: "navigation" | "information" | "operation-request" | "clarification" | "unsupported";
   destination: CloudAssistantDestination;
@@ -79,7 +79,7 @@ export function askSharedAssistant(
   request: string,
   context: Record<string, unknown>,
   conversationHistory: SharedAssistantMessage[] = []
-): Promise<{ answer: string; intent: { kind: "navigation" | "information" | "operation-request" | "clarification" | "unsupported"; destination: "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "general"; confidence: number; clarificationQuestion: string | null }; provider: string; model: string }> {
+): Promise<{ answer: string; intent: { kind: "navigation" | "information" | "operation-request" | "clarification" | "unsupported"; destination: "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations" | "issues" | "releases" | "actions" | "general"; confidence: number; clarificationQuestion: string | null }; provider: string; model: string }> {
   return invokeAssistantFunction("assistant-chat", "POST", {
     request,
     context,
