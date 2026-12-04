@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { GitIntegrationError, discoverRepository } from "./git.js";
 import type { IntentProviderConfig } from "./intent.js";
 
@@ -59,6 +59,9 @@ async function resolveTextFile(repositoryPath: string, requestedFilePath: unknow
   const repository = await discoverRepository(repositoryPath);
   const root = await realpath(repository.path);
   const candidate = resolve(root, ...segments);
+  const candidateDetails = await lstat(candidate).catch(() => null);
+  if (!candidateDetails) throw new GitIntegrationError("FILE_NOT_FOUND", "The selected file does not exist or cannot be accessed.", 404);
+  if (candidateDetails.isSymbolicLink()) throw new GitIntegrationError("FILE_NOT_REGULAR", "Symbolic links cannot be edited through the Local Agent.", 400);
   let canonicalFile: string;
   try {
     canonicalFile = await realpath(candidate);
