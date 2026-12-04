@@ -179,16 +179,17 @@ export async function planLocalFileEdit(
 }
 
 
-export async function readLocalFileForEdit(repositoryPath: string, requestedFilePath: unknown): Promise<{ path: string; content: string }> {
+export async function readLocalFileForEdit(repositoryPath: string, requestedFilePath: unknown): Promise<{ path: string; content: string; contentHash: string }> {
   const file = await resolveTextFile(repositoryPath, requestedFilePath);
-  return { path: file.relativePath, content: file.content };
+  return { path: file.relativePath, content: file.content, contentHash: hash(file.content) };
 }
 
 export async function planLocalFileEditFromProposal(
   repositoryPath: string,
   requestedFilePath: unknown,
   summaryValue: unknown,
-  proposedContentValue: unknown
+  proposedContentValue: unknown,
+  expectedContentHash: unknown
 ): Promise<LocalFileEditPlan> {
   if (typeof summaryValue !== "string" || !summaryValue.trim() || summaryValue.length > 500) {
     throw new GitIntegrationError("INVALID_EDIT_SUMMARY", "The proposed edit needs a summary under 500 characters.", 400);
@@ -196,7 +197,13 @@ export async function planLocalFileEditFromProposal(
   if (typeof proposedContentValue !== "string" || Buffer.byteLength(proposedContentValue, "utf8") > MAX_FILE_BYTES) {
     throw new GitIntegrationError("INVALID_EDIT_CONTENT", "The proposed file content must be UTF-8 text under 512 KB.", 400);
   }
+  if (typeof expectedContentHash !== "string" || !/^[0-9a-f]{64}$/.test(expectedContentHash)) {
+    throw new GitIntegrationError("INVALID_FILE_HASH", "The source file version is missing. Reload the file and prepare a new edit.", 400);
+  }
   const file = await resolveTextFile(repositoryPath, requestedFilePath);
+  if (hash(file.content) !== expectedContentHash) {
+    throw new GitIntegrationError("EDIT_FILE_CHANGED", "The file changed while the assistant was preparing the proposal. Reload it and try again.", 409);
+  }
   if (proposedContentValue === file.content) {
     throw new GitIntegrationError("NO_FILE_CHANGES_PROPOSED", "The assistant did not propose any file changes.", 409);
   }
