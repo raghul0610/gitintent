@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { GitOperationPlan, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
-import { interpretRepositoryIntent, getAIProviderSettings, saveAIProviderSettings, clearAIProviderSettings, fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan } from "./local-agent-client";
+import { interpretRepositoryIntent, getAIProviderSettings, saveAIProviderSettings, clearAIProviderSettings, fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan, fetchRepositoryRemotes } from "./local-agent-client";
 
 type LocalDestination = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
 type Message = { id: string; role: "user" | "assistant"; text: string; plan?: GitOperationPlan };
@@ -119,6 +119,51 @@ export function LocalIntentAssistant({
     setInput("");
     setError(null);
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
+    const operationRequest = request.toLowerCase();
+    let requestedOperation: { type: "unstage-all" } | { type: "commit"; message: string } | { type: "stash-save"; message: string } | { type: "stash-pop"; selector: string } | { type: "stash-apply"; selector: string } | { type: "remote-fetch"; remote: string } | { type: "remote-pull"; remote: string; branch: string } | { type: "remote-push"; remote: string; branch: string } | null = null;
+    let operationDescription = "";
+    if (/\b(unstage|remove from staging)\b.*\b(all|everything|changes|files)?/i.test(request)) {
+      requestedOperation = { type: "unstage-all" }; operationDescription = "unstage all currently staged changes";
+    } else if (/\bcommit\b/i.test(request)) {
+      const messageMatch = request.match(/(?:message|as|with)\s+["']([^"']{1,200})["']/i) ?? request.match(/commit\s+["']([^"']{1,200})["']/i);
+      if (!messageMatch) {
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "I can prepare a commit, but I need the commit message. Send it in quotes, for example: commit staged changes with message \"feat: add login validation\". I will verify the staged state before asking for approval." }]);
+        return;
+      }
+      requestedOperation = { type: "commit", message: messageMatch[1].trim() }; operationDescription = "create a commit from staged changes";
+    } else if (/\bstash\b.*\b(save|create|store)\b|\b(save|stash)\b.*\b(changes|work)\b/i.test(operationRequest)) {
+      requestedOperation = { type: "stash-save", message: "Saved through GitIntent assistant" }; operationDescription = "save the current working tree to a stash";
+    } else if (/\bstash\b.*\bpop\b/i.test(operationRequest)) {
+      requestedOperation = { type: "stash-pop", selector: "stash@{0}" }; operationDescription = "apply and remove the latest stash";
+    } else if (/\bstash\b.*\bapply\b/i.test(operationRequest)) {
+      requestedOperation = { type: "stash-apply", selector: "stash@{0}" }; operationDescription = "apply the latest stash while retaining it";
+    } else if (/\bfetch\b/i.test(operationRequest)) {
+      operationDescription = "fetch remote references";
+    } else if (/\bpull\b/i.test(operationRequest)) {
+      operationDescription = "pull the current branch from its remote";
+    } else if (/\bpush\b/i.test(operationRequest)) {
+      operationDescription = "push the current branch to its remote";
+    }
+    if (requestedOperation || operationDescription.startsWith("fetch ") || operationDescription.startsWith("pull ") || operationDescription.startsWith("push ")) {
+      setBusy(true);
+      try {
+        if (!requestedOperation) {
+          const remotes = await fetchRepositoryRemotes(repository.path, token);
+          const remote = remotes.find(item => item.name === "origin") ?? remotes[0];
+          if (!remote) throw new Error("No Git remote is configured. Add a remote before fetching, pulling, or pushing.");
+          if (operationDescription.startsWith("fetch ")) requestedOperation = { type: "remote-fetch", remote: remote.name };
+          else if (!repository.branch) throw new Error("The repository is in detached HEAD state. Switch to a branch before pulling or pushing.");
+          else if (operationDescription.startsWith("pull ")) requestedOperation = { type: "remote-pull", remote: remote.name, branch: repository.branch };
+          else requestedOperation = { type: "remote-push", remote: remote.name, branch: repository.branch };
+        }
+        const plan = await createRepositoryOperationPlan(repository.path, token, requestedOperation!);
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "I prepared a plan to " + operationDescription + ". Review the target and risk, then approve it here. Nothing has been executed yet.", plan }]);
+      } catch (reason) {
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not prepare the requested Git operation." }]);
+      } finally { setBusy(false); }
+      return;
+    }
+
     if (/\\b(stage|add)\\b.*\\b(all|everything|modified|changes|files)\\b/i.test(request)) {
       setBusy(true);
       try {
