@@ -702,7 +702,7 @@ async function approveCloudOperation(a:any,uid:string,body:any){
      const failing=runs.filter((item:any)=>item.status==="completed"&&!["success","neutral","skipped"].includes(String(item.conclusion??"")));
      const pending=runs.filter((item:any)=>item.status!=="completed"),status=await gh(api+"/commits/"+expectedHead+"/status",accessToken);
      if(failing.length||status.state==="failure"||status.state==="error")throw Error("The pull request has failing CI checks. Fix them before merging.");
-     if(pending.length||status.state==="pending")throw Error("CI checks are still running. Wait for them to pass before merging.");
+     if(pending.length||(Number(status.total_count??0)>0&&status.state==="pending"))throw Error("CI checks are still running. Wait for them to pass before merging.");
      const merged=await gh(api+"/pulls/"+number+"/merge",accessToken,{method:"PUT",body:JSON.stringify({merge_method:method,sha:expectedHead})});
      if(merged.merged!==true||! /^[0-9a-f]{40}$/i.test(String(merged.sha??"")))throw Error("GitHub did not confirm the merge: "+String(merged.message??"unknown response"));
      const verified=await gh(api+"/pulls/"+number,accessToken);
