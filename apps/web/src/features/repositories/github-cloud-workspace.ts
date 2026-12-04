@@ -8,6 +8,9 @@ export interface CloudFile { path:string; sha:string; size:number; content:strin
 export interface CloudChangedFile { filename:string; status:string; additions:number; deletions:number; changes:number; patch:string|null; previousFilename?:string }
 export interface CloudComparison { base:string; head:string; status:string; aheadBy:number; behindBy:number; files:CloudChangedFile[] }
 export interface CloudPullRequest { number:number; title:string; state:string; draft:boolean; author:string; updatedAt:string; url:string; head:string; base:string }
+export interface CloudIssue { number:number; title:string; state:"open"|"closed"; author:string; updatedAt:string; url:string; labels:string[]; comments:number; isPullRequest:boolean }
+export interface CloudRelease { id:number; name:string; tagName:string; draft:boolean; prerelease:boolean; publishedAt:string|null; url:string; body:string }
+export interface CloudWorkflowRun { id:number; name:string; displayTitle:string; status:string; conclusion:string|null; branch:string; event:string; createdAt:string; url:string }
 async function request<T>(action:string,id:number,params:Record<string,string>={}):Promise<T>{
  if(!supabase)throw new Error("Supabase is not configured.");
  const {data:{session},error}=await supabase.auth.getSession();
@@ -28,3 +31,7 @@ export const getCloudCommitDetails=(id:number,sha:string)=>request<{details:Clou
 export const getCloudFile=(id:number,ref:string,path:string)=>request<{file:CloudFile}>("workspace-file",id,{ref,path});
 export const compareCloudBranches=(id:number,base:string,head:string)=>request<CloudComparison>("workspace-compare",id,{base,head});
 export const getCloudPullRequests=(id:number)=>request<{pullRequests:CloudPullRequest[]}>("workspace-pulls",id);
+
+export const getCloudIssues=(id:number)=>request<{issues:CloudIssue[]}>("workspace-issues",id);
+export const getCloudReleases=(id:number)=>request<{releases:CloudRelease[]}>("workspace-releases",id);
+export const getCloudWorkflowRuns=(id:number)=>request<{workflowRuns:CloudWorkflowRun[]}>("workspace-workflow-runs",id);
