@@ -374,11 +374,17 @@ export function LocalIntentAssistant({
           : { unavailable: true }
       };
       const result = await askSharedAssistant(request, repositoryContext, history);
+      const intent = result.intent ?? {
+        kind: "information" as const,
+        destination: "general" as const,
+        confidence: 0,
+        clarificationQuestion: null
+      };
       const destinations: LocalDestination[] = ["overview", "changes", "branches", "history", "stashes", "remotes", "tags", "operations"];
-      const canNavigate = (result.intent.kind === "navigation" || result.intent.kind === "information") && result.intent.confidence >= 0.55 && destinations.includes(result.intent.destination as LocalDestination);
-      const followUp = result.intent.kind === "clarification" && result.intent.clarificationQuestion ? "\n\n" + result.intent.clarificationQuestion : "";
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.answer + followUp }]);
-      if (canNavigate) onNavigate(result.intent.destination as LocalDestination);
+      const canNavigate = (intent.kind === "navigation" || intent.kind === "information") && intent.confidence >= 0.55 && destinations.includes(intent.destination as LocalDestination);
+      const followUp = intent.kind === "clarification" && intent.clarificationQuestion ? "\n\n" + intent.clarificationQuestion : "";
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: (result.answer ?? "I couldn't classify that request. Please rephrase it.") + followUp }]);
+      if (canNavigate) onNavigate(intent.destination as LocalDestination);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "The Local Agent could not interpret that request.";
       setError(message);
