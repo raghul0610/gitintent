@@ -15,7 +15,7 @@ describe("CloudIntentAssistant",()=>{
   fireEvent.change(screen.getByLabelText("Ask about this repository"),{target:{value:"show recent commits"}});
   fireEvent.click(screen.getByRole("button",{name:"Send message"}));
   await waitFor(()=>expect(onNavigate).toHaveBeenCalledWith("history"));
-  expect(askCloudAssistant).toHaveBeenCalledWith(123,"main","show recent commits","openai","","gpt-4o-mini",[]);
+  expect(askCloudAssistant).toHaveBeenCalledWith(123,"main","show recent commits","openai","gpt-4o-mini",[]);
   expect(await screen.findByText("Repository context used")).toBeInTheDocument();
  });
  it("shows an operation proposal without executing it and opens suggested files",async()=>{
