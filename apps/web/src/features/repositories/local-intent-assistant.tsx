@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import type { GitOperationPlan, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { GitOperationPlan, RepositoryStatus } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
-import { interpretRepositoryIntent, getAIProviderSettings, saveAIProviderSettings, clearAIProviderSettings, fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan, fetchRepositoryRemotes } from "./local-agent-client";
+import { fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan, fetchRepositoryRemotes } from "./local-agent-client";
+import { askSharedAssistant, deleteProviderCredential, getProviderCredentialStatus, saveProviderCredential } from "./cloud-assistant";
 
 type LocalDestination = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
 type Message = { id: string; role: "user" | "assistant"; text: string; plan?: GitOperationPlan };
@@ -38,23 +39,29 @@ export function LocalIntentAssistant({
     catch { /* Keep current-session history if storage is unavailable. */ }
   }, [historyKey, messages]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [provider, setProvider] = useState<"openrouter" | "ollama">("openrouter");
-  const [model, setModel] = useState("openai/gpt-4o-mini");
+  const [provider, setProvider] = useState("openai");
+  const [model, setModel] = useState("gpt-4o-mini");
   const [apiKey, setApiKey] = useState("");
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
   const [hasSavedKey, setHasSavedKey] = useState(false);
+  const defaultModels: Record<string, string> = { openai: "gpt-4o-mini", openrouter: "openai/gpt-4o-mini", anthropic: "claude-3-5-sonnet-latest", google: "gemini-2.5-flash", groq: "llama-3.3-70b-versatile", together: "meta-llama/Llama-3.3-70B-Instruct-Turbo", mistral: "mistral-small-latest", deepseek: "deepseek-chat" };
 
   async function openSettings() {
     setSettingsOpen(true);
     setSettingsMessage(null);
     try {
-      const config = await getAIProviderSettings(token);
-      if (config.provider) setProvider(config.provider);
-      if (config.model) setModel(config.model);
-      setHasSavedKey(Boolean(config.hasApiKey));
+      const { credential, encryptionConfigured } = await getProviderCredentialStatus();
+      if (credential) {
+        setProvider(credential.provider);
+        setModel(credential.model);
+        setHasSavedKey(true);
+      } else {
+        setHasSavedKey(false);
+      }
+      if (!encryptionConfigured) setSettingsMessage("Credential encryption is not configured on the server. Saving is currently unavailable.");
     } catch (reason) {
-      setSettingsMessage(reason instanceof Error ? reason.message : "Could not load AI settings.");
+      setSettingsMessage(reason instanceof Error ? reason.message : "Could not load shared assistant settings.");
     }
   }
 
@@ -62,33 +69,31 @@ export function LocalIntentAssistant({
     const open = () => { void openSettings(); };
     window.addEventListener("gitintent:open-assistant-settings", open);
     return () => window.removeEventListener("gitintent:open-assistant-settings", open);
-  }, [token]);
+  }, []);
 
   async function saveSettings() {
     setSettingsBusy(true);
     setSettingsMessage(null);
     try {
-      await saveAIProviderSettings(token, {
-        provider, model: model.trim(),
-        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {})
-      });
-      setHasSavedKey(provider === "openrouter" ? Boolean(apiKey.trim() || hasSavedKey) : false);
+      await saveProviderCredential(provider, apiKey.trim(), model.trim());
+      setHasSavedKey(true);
       setApiKey("");
-      setSettingsMessage("AI settings saved on the Local Agent.");
+      setSettingsMessage("Assistant provider saved securely to your GitIntent account. It is shared across Local and GitHub modes.");
     } catch (reason) {
-      setSettingsMessage(reason instanceof Error ? reason.message : "Could not save AI settings.");
+      setSettingsMessage(reason instanceof Error ? reason.message : "Could not save shared assistant settings.");
     } finally { setSettingsBusy(false); }
   }
 
   async function clearSettings() {
     setSettingsBusy(true);
+    setSettingsMessage(null);
     try {
-      await clearAIProviderSettings(token);
+      await deleteProviderCredential(provider);
       setHasSavedKey(false);
       setApiKey("");
-      setSettingsMessage("Saved AI configuration cleared.");
+      setSettingsMessage("Saved provider credential deleted from your account.");
     } catch (reason) {
-      setSettingsMessage(reason instanceof Error ? reason.message : "Could not clear AI settings.");
+      setSettingsMessage(reason instanceof Error ? reason.message : "Could not delete the saved credential.");
     } finally { setSettingsBusy(false); }
   }
 
@@ -206,24 +211,13 @@ export function LocalIntentAssistant({
     }
     setBusy(true);
     try {
-      const intent: InterpretedIntent = await interpretRepositoryIntent(request, token);
-      let answer = intent.explanation;
-      if (intent.kind === "clarification") {
-        answer = intent.clarificationQuestion ?? "Could you clarify what you want to do?";
-      } else if (intent.kind === "information" && intent.capability === "working-tree-changes") {
-        answer = `I inspected the current local status: ${repository.counts.total} changed file(s), ${repository.counts.staged} staged, ${repository.counts.unstaged} unstaged, and ${repository.counts.untracked} untracked. Open Changes to inspect each diff.`;
-      } else if (intent.kind === "information" && intent.capability === "repository-overview") {
-        answer = `Branch: ${repository.branch ?? "detached HEAD"}\nHEAD: ${repository.head ?? "no commits"}\nWorking tree: ${repository.isClean ? "clean" : `${repository.counts.total} changed file(s)`}\nUpstream: ${repository.ahead} ahead, ${repository.behind} behind.`;
-      } else if (intent.kind === "operation-request") {
-        answer = "I recognized this as a request to change Git state. I have not changed anything. Open Operations to prepare a validated plan, review its impact, and explicitly approve it.";
-      } else if (intent.kind === "unsupported") {
-        answer = "That request is not supported by the current Local Agent capabilities. No files or Git state were changed.";
-      } else if (intent.destination && destinations[intent.destination]) {
-        answer += ` I'll open the ${intent.destination} section.`;
-      }
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: answer }]);
-      const localDestination = intent.destination ? destinations[intent.destination] : undefined;
-      if (localDestination) onNavigate(localDestination);
+      const history = messages.filter(message => message.id !== "welcome").slice(-12).map(message => ({ role: message.role, content: message.text }));
+      const result = await askSharedAssistant(request, {
+        workspace: "local",
+        repository: { name: repository.name, path: repository.path, branch: repository.branch, head: repository.head, clean: repository.isClean, ahead: repository.ahead, behind: repository.behind },
+        changes: { total: repository.counts.total, staged: repository.counts.staged, unstaged: repository.counts.unstaged, untracked: repository.counts.untracked, files: repository.changes.slice(0, 100).map(change => ({ path: change.path, kind: change.kind, indexStatus: change.indexStatus, worktreeStatus: change.worktreeStatus })) }
+      }, history);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.answer }]);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "The Local Agent could not interpret that request.";
       setError(message);
@@ -254,17 +248,17 @@ export function LocalIntentAssistant({
       {settingsOpen ? (
         <div className="grid gap-2 border-b border-line bg-canvas p-3">
           <p className="text-xs font-semibold">Assistant model</p>
-          <select value={provider} onChange={event => setProvider(event.target.value as "openrouter" | "ollama")} className="rounded-lg border border-line bg-surface px-2 py-2 text-xs">
-            <option value="openrouter">OpenRouter (API key)</option><option value="ollama">Ollama (local)</option>
+          <select value={provider} onChange={event => { const next = event.target.value; setProvider(next); setModel(current => !current || current === provider ? (defaultModels[next] ?? "") : current); }} className="rounded-lg border border-line bg-surface px-2 py-2 text-xs">
+            <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="together">Together AI</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option>
           </select>
-          <input value={model} onChange={event => setModel(event.target.value)} placeholder={provider === "ollama" ? "qwen2.5-coder:7b" : "openai/gpt-4o-mini"} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs" />
-          {provider === "openrouter" ? <input type="password" autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} placeholder={hasSavedKey ? "Key saved; leave blank to keep it" : "OpenRouter API key"} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs" /> : null}
+          <input value={model} onChange={event => setModel(event.target.value)} placeholder={defaultModels[provider] ?? "Provider model ID"} maxLength={160} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs" />
+          <input type="password" autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} placeholder={hasSavedKey ? "Saved key · enter a new key to replace" : "Provider API key"} maxLength={512} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs" />
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={settingsBusy || !model.trim()} loading={settingsBusy} onClick={() => void saveSettings()}>Save settings</Button>
-            {hasSavedKey || provider === "ollama" ? <Button size="sm" variant="outline" disabled={settingsBusy} onClick={() => void clearSettings()}>Clear</Button> : null}
+            <Button size="sm" disabled={settingsBusy || !model.trim() || !apiKey.trim()} loading={settingsBusy} onClick={() => void saveSettings()}>Save shared settings</Button>
+            {hasSavedKey ? <Button size="sm" variant="outline" disabled={settingsBusy} onClick={() => void clearSettings()}>Delete saved key</Button> : null}
           </div>
           {settingsMessage ? <p role="status" className="text-[10px] text-ink-muted">{settingsMessage}</p> : null}
-          <p className="text-[10px] leading-4 text-ink-muted">OpenRouter keys are held by the Local Agent process for this session. Ollama runs on your computer and needs no cloud API key.</p>
+          <p className="text-[10px] leading-4 text-ink-muted">Provider credentials are encrypted server-side and shared by Local and GitHub assistants. The browser never receives the saved key.</p>
         </div>
       ) : null}
 
