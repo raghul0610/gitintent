@@ -635,7 +635,8 @@ async function approveCloudOperation(a:any,uid:string,body:any){
  const planId=typeof body.plan_id==="string"?body.plan_id:"";
  if(!/^[0-9a-f-]{36}$/i.test(planId))throw Error("Invalid operation plan.");
  const {data:plan,error}=await a.from("cloud_operation_plans").select("*").eq("id",planId).eq("user_id",uid).maybeSingle();
- if(error||!plan)throw Error("Operation plan not found.");\n  if(plan.operation_type==="commit-files")throw Error("Direct repository file commits are disabled in this cloud-only workspace.");
+ if(error||!plan)throw Error("Operation plan not found.");
+  if(plan.operation_type==="commit-files")throw Error("Direct repository file commits are disabled in this cloud-only workspace.");
  if(plan.status!=="awaiting_approval")throw Error("This operation plan is no longer awaiting approval.");
  if(Date.parse(plan.expires_at)<=Date.now()){await a.from("cloud_operation_plans").update({status:"expired"}).eq("id",planId);throw Error("This plan expired. Prepare a new plan.");}
  const run=plan.run_id?{id:plan.run_id}:null;
