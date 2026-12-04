@@ -34,6 +34,8 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
   const [section, setSection] = useState<LocalSection>("overview");
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [workspaceRevision, setWorkspaceRevision] = useState(0);
+  const [lastActionResult, setLastActionResult] = useState<{ summary: string; verifiedAt: string } | null>(null);
   const [remotes, setRemotes] = useState<GitRemote[]>([]);
   const [assistantWidth, setAssistantWidth] = useState(380);
   const workspaceGridRef = useRef<HTMLDivElement | null>(null);
@@ -55,8 +57,10 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
       const [nextRepository, nextRemotes] = await Promise.all([refreshLocalRepository(repository.path, agentToken), fetchRepositoryRemotes(repository.path, agentToken)]);
       setRepository(nextRepository);
       setRemotes(nextRemotes);
+      setWorkspaceRevision(revision => revision + 1);
     } catch (error) {
       setRefreshError(error instanceof Error ? error.message : "Could not refresh the local repository.");
+      throw error;
     } finally {
       setRefreshing(false);
     }
@@ -103,6 +107,8 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
 
       {refreshError ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-xs text-danger">{refreshError}</p> : null}
 
+      {lastActionResult ? <Surface className="border border-success/30 bg-success/5 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-semibold text-success">Operation completed and verified</p><p className="mt-1 text-xs text-ink">{lastActionResult.summary}</p><p className="mt-1 text-[10px] text-ink-muted">Repository state refreshed · {new Date(lastActionResult.verifiedAt).toLocaleTimeString()}</p></div><Button size="sm" variant="ghost" onClick={() => setLastActionResult(null)}>Dismiss</Button></div></Surface> : null}
+
       <div ref={workspaceGridRef} style={{ "--local-assistant-width": `${assistantWidth}px` } as CSSProperties & { "--local-assistant-width": string }} className="grid min-h-0 flex-1 gap-3 overflow-y-auto xl:grid-cols-[190px_minmax(0,1fr)_6px_var(--local-assistant-width)] xl:overflow-hidden">
         <Surface className="min-h-0 overflow-y-auto p-2">
           <p className="px-3 pb-2 pt-2 text-[10px] font-semibold uppercase tracking-[.15em] text-ink-muted">Local repository</p>
@@ -123,6 +129,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
         </Surface>
         <div className="min-h-[24rem] min-w-0 overflow-y-auto overscroll-contain pr-1">
           <RepositoryWorkspace
+            key={workspaceRevision}
             repository={repository}
             agentToken={agentToken}
             section={section}
@@ -132,7 +139,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
           />
         </div>
         <div role="separator" aria-label="Resize intent assistant" aria-orientation="vertical" aria-valuemin={320} aria-valuemax={640} aria-valuenow={assistantWidth} tabIndex={0} onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={resizeAssistant} onKeyDown={event => { if (event.key === "ArrowLeft") setAssistantWidth(width => Math.min(640, width + 12)); if (event.key === "ArrowRight") setAssistantWidth(width => Math.max(320, width - 12)); }} className="hidden h-full w-1 cursor-col-resize touch-none rounded-full bg-transparent hover:bg-accent/50 focus-visible:bg-accent/60 xl:block" />
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto"><LocalIntentAssistant repository={repository} token={agentToken} userId={userId} onNavigate={setSection} /></div>
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto"><LocalIntentAssistant repository={repository} token={agentToken} userId={userId} onNavigate={setSection} onActionComplete={async summary => { await refresh(); setLastActionResult({ summary, verifiedAt: new Date().toISOString() }); }} /></div>
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[10px] text-ink-muted">
         <span>Local workspace · Git operations require an approved plan</span>
