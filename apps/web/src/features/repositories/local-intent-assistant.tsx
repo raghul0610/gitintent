@@ -8,12 +8,13 @@ type LocalDestination = "overview" | "changes" | "branches" | "history" | "stash
 type Message = { id: string; role: "user" | "assistant"; text: string; plan?: GitOperationPlan; editPlan?: LocalFileEditPlan };
 
 export function LocalIntentAssistant({
-  repository, token, userId, onNavigate
+  repository, token, userId, onNavigate, onActionComplete
 }: {
   repository: RepositoryStatus;
   token: string;
   userId: string;
   onNavigate: (section: LocalDestination) => void;
+  onActionComplete: (summary: string) => Promise<void>;
 }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,11 +97,11 @@ export function LocalIntentAssistant({
     setBusy(true);
     try {
       const result = await executeLocalFileEditPlan(repository.path, token, plan.id);
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: `Updated ${result.path}. The Local Agent verified the written file. Review the resulting diff in Changes.` }]);
-      window.dispatchEvent(new Event("gitintent:refresh-local-repository"));
+      await onActionComplete(`Updated ${result.path}. The Local Agent verified the file write and the workspace repository state was refreshed.`);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: `Updated ${result.path}. The file write was verified and the repository workspace has been refreshed. Review the resulting diff in Changes.` }]);
       onNavigate("changes");
     } catch (reason) {
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The approved file edit failed. No success was reported." }]);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The approved file edit failed or could not be verified." }]);
     } finally { setBusy(false); }
   }
 
@@ -118,10 +119,10 @@ export function LocalIntentAssistant({
     setBusy(true);
     try {
       const result = await executeRepositoryOperation(repository.path, token, plan.id, true);
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.summary }]);
-      window.dispatchEvent(new Event("gitintent:refresh-local-repository"));
+      await onActionComplete(result.summary);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.summary + "\\n\\nThe Local Agent verified the resulting Git state, and the workspace has been refreshed." }]);
     } catch (reason) {
-      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The operation failed. No success was reported." }]);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The operation failed or could not be verified." }]);
     } finally { setBusy(false); }
   }
 
