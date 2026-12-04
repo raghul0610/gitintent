@@ -2,7 +2,7 @@ import { useEffect,useMemo,useRef,useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge,Button,Icon,Surface } from "../../components/ui";
-import { compareCloudBranches,getCloudBranches,getCloudCommitDetails,getCloudCommits,getCloudFile,getCloudPullRequests,getCloudTree,getCloudIssues,getCloudReleases,getCloudWorkflowRuns,rerunFailedWorkflowJobs,type CloudBranch,type CloudCommit,type CloudFile,type CloudPullRequest,type CloudTreeEntry,type CloudComparison,type CloudIssue,type CloudRelease,type CloudWorkflowRun } from "./github-cloud-workspace";
+import { compareCloudBranches,getCloudBranches,getCloudCommitAtOrdinal,getCloudCommitDetails,getCloudCommits,getCloudFile,getCloudPullRequests,getCloudTree,getCloudIssues,getCloudReleases,getCloudWorkflowRuns,rerunFailedWorkflowJobs,type CloudBranch,type CloudCommit,type CloudFile,type CloudPullRequest,type CloudTreeEntry,type CloudComparison,type CloudIssue,type CloudRelease,type CloudWorkflowRun } from "./github-cloud-workspace";
 import { CloudIntentAssistant } from "./cloud-intent-assistant";
 import { OperationActivityBar } from "../../components/layout/operation-activity-bar";
 type Section="overview"|"files"|"branches"|"history"|"changes"|"pull-requests"|"issues"|"releases"|"actions"|"operations";
@@ -33,7 +33,8 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
  async function openFile(path:string){setLoading(true);setError(null);try{const result=await getCloudFile(repository.github_repository_id,ref,path);setFile(result.file);setSection("files")}catch(e){setError(e instanceof Error?e.message:"Could not load file.")}finally{setLoading(false)}}
  async function compare(){if(ref===defaultBranch){setComparison({base:defaultBranch,head:ref,status:"identical",aheadBy:0,behindBy:0,files:[]});return}setLoading(true);setError(null);try{setComparison(await compareCloudBranches(repository.github_repository_id,defaultBranch,ref))}catch(e){setError(e instanceof Error?e.message:"Could not compare branches.")}finally{setLoading(false)}}
  useEffect(()=>{if(section==="changes")void compare()},[section,ref,repository.github_repository_id]);
- function selectCommitByOrdinal(oneBasedIndex:number){const selected=commits[commits.length-oneBasedIndex];if(!selected)return false;setCommit(selected);setSection("history");return true;}
+ async function selectCommitByOrdinal(oneBasedIndex:number){try{const result=await getCloudCommitAtOrdinal(repository.github_repository_id,ref,oneBasedIndex);if(!result.commit)return false;setCommit(result.commit);setSection("history");return true;}catch(e){setError(e instanceof Error?e.message:"Could not resolve that commit.");return false;}}
+ function switchBranchByName(name:string){const match=branches.find(item=>item.name.toLowerCase()===name.trim().toLowerCase());if(!match)return false;setRef(match.name);setSection("overview");setCommit(null);setFile(null);return true;}
  async function confirmFailedWorkflowRerun(runId:number){if(rerunBusyId!==null)return;setRerunBusyId(runId);setRerunError(null);try{const result=await rerunFailedWorkflowJobs(repository.github_repository_id,runId);setWorkflowRuns(current=>current.map(run=>run.id===runId?result.workflowRun:run));setRerunCandidate(null);}catch(reason){setRerunError(reason instanceof Error?reason.message:"Could not request the failed-job rerun.");}finally{setRerunBusyId(null);}}
  const latest=commits[0];
  return <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden">
@@ -47,7 +48,7 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
     {section==="history"?<div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(15rem,.8fr)_minmax(19rem,1.2fr)]">
 <Surface className="p-4">
 <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Commit graph</h2><Badge>{commits.length} loaded</Badge></div>
-<p className="mt-1 text-[10px] text-ink-muted">Repository history from GitHub · select a commit to inspect its changes; numbered requests count from the oldest loaded commit</p>
+<p className="mt-1 text-[10px] text-ink-muted">Repository history from GitHub · select a commit to inspect its changes; numbered requests count chronologically from the oldest commit in the branch</p>
 <div className="relative mt-4 max-h-[min(64vh,42rem)] overflow-y-auto overscroll-contain pr-1">{commits.map((c,index)=><button key={c.sha} onClick={()=>setCommit(c)} className={"relative flex w-full gap-3 rounded-lg px-2 py-3 text-left hover:bg-surface-hover "+(commit?.sha===c.sha?"bg-accent/5":"")}>
 <span className="relative flex w-5 shrink-0 justify-center"><span className="absolute bottom-[-14px] top-[-14px] w-px bg-line"/><span className={"relative z-10 mt-1 h-3 w-3 rounded-full border-2 "+(commit?.sha===c.sha?"border-accent bg-accent":index===0?"animate-pulse border-accent bg-accent/40":"border-ink-muted bg-surface")}/></span>
 <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{c.message.split("\n")[0]}</span><span className="mt-1 block text-[10px] text-ink-muted">{c.author} · {date(c.authoredAt)}</span><span className="mt-1 block font-mono text-[10px] text-ink-muted">{c.shortSha}{c.parents.length?" · parent "+c.parents[0].slice(0,7):" · root commit"}</span></span>
