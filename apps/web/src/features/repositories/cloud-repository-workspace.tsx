@@ -11,7 +11,7 @@ const sections:{id:Section;label:string;icon:"folder"|"code"|"branch"|"history"|
  {id:"overview",label:"Overview",icon:"folder"},{id:"files",label:"Files",icon:"code"},{id:"branches",label:"Branches",icon:"branch"},{id:"history",label:"Commit graph",icon:"history"},{id:"changes",label:"Changes",icon:"fileDiff"},{id:"pull-requests",label:"Pull requests",icon:"pull"},{id:"operations",label:"Operations",icon:"settings"}
 ];
 function date(value:string|null){if(!value)return "Unknown date";const d=new Date(value);return Number.isNaN(d.getTime())?"Unknown date":new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(d)}
-export function CloudRepositoryWorkspace({repository,onSwitchRepository}:{repository:ConnectedRepository;onSwitchRepository:()=>void}){
+export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:{repository:ConnectedRepository;onSwitchRepository:()=>void;userId:string}){
  const [section,setSection]=useState<Section>("overview"),[ref,setRef]=useState(repository.default_branch||"main");
  const [sidebarWidth,setSidebarWidth]=useState(208),[assistantWidth,setAssistantWidth]=useState(380);
  const workspaceGridRef=useRef<HTMLDivElement|null>(null);
@@ -59,6 +59,7 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository}:{reposi
    <div role="separator" aria-label="Resize intent assistant" aria-orientation="vertical" aria-valuemin={320} aria-valuemax={640} aria-valuenow={assistantWidth} tabIndex={0} onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId)}} onPointerMove={resizeAssistant} onKeyDown={event=>{if(event.key==="ArrowLeft")setAssistantWidth(width=>Math.min(640,width+12));if(event.key==="ArrowRight")setAssistantWidth(width=>Math.max(320,width-12));}} className="hidden h-full w-1 cursor-col-resize touch-none rounded-full bg-transparent hover:bg-accent/50 focus-visible:bg-accent/60 xl:block"/>
    <CloudIntentAssistant
     repositoryId={repository.github_repository_id}
+    userId={userId}
     repositoryName={repository.full_name}
     branch={ref}
     onNavigate={setSection}
