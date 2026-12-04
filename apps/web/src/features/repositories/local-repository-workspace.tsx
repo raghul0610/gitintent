@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import type { GitRemote, RepositoryStatus } from "@gitintent/shared-contracts";
 import type { ConnectedRepository } from "../auth/connected-repositories";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
@@ -34,6 +35,14 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [remotes, setRemotes] = useState<GitRemote[]>([]);
+  const [assistantWidth, setAssistantWidth] = useState(380);
+  const workspaceGridRef = useRef<HTMLDivElement | null>(null);
+
+  function resizeAssistant(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.buttons !== 1 || !workspaceGridRef.current) return;
+    const right = workspaceGridRef.current.getBoundingClientRect().right;
+    setAssistantWidth(Math.max(320, Math.min(640, right - event.clientX)));
+  }
 
   useEffect(() => {
     setRepository(initialRepository);
@@ -94,7 +103,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
 
       {refreshError ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-xs text-danger">{refreshError}</p> : null}
 
-      <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto xl:grid-cols-[190px_minmax(0,1fr)_minmax(320px,380px)] xl:overflow-hidden">
+      <div ref={workspaceGridRef} style={{ "--local-assistant-width": `${assistantWidth}px` } as CSSProperties & { "--local-assistant-width": string }} className="grid min-h-0 flex-1 gap-3 overflow-y-auto xl:grid-cols-[190px_minmax(0,1fr)_6px_var(--local-assistant-width)] xl:overflow-hidden">
         <Surface className="min-h-0 overflow-y-auto p-2">
           <p className="px-3 pb-2 pt-2 text-[10px] font-semibold uppercase tracking-[.15em] text-ink-muted">Local repository</p>
           <nav aria-label="Local repository sections" className="grid gap-1">
@@ -122,6 +131,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
             onRefresh={() => void refresh()}
           />
         </div>
+        <div role="separator" aria-label="Resize intent assistant" aria-orientation="vertical" aria-valuemin={320} aria-valuemax={640} aria-valuenow={assistantWidth} tabIndex={0} onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={resizeAssistant} onKeyDown={event => { if (event.key === "ArrowLeft") setAssistantWidth(width => Math.min(640, width + 12)); if (event.key === "ArrowRight") setAssistantWidth(width => Math.max(320, width - 12)); }} className="hidden h-full w-1 cursor-col-resize touch-none rounded-full bg-transparent hover:bg-accent/50 focus-visible:bg-accent/60 xl:block" />
         <div className="flex min-h-0 flex-col gap-3 overflow-y-auto"><LocalIntentAssistant repository={repository} token={agentToken} userId={userId} onNavigate={setSection} /></div>
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[10px] text-ink-muted">
