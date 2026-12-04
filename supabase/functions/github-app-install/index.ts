@@ -335,7 +335,9 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksRecent=/\b(recent|latest)\b/.test(normalized)&&/\b(commit|commits|history|log)\b/.test(normalized);
  let evidenceCommit:any=null;
  const asksPullRequests=/\b(pull requests?|prs?)\b/.test(normalized)||(/\b(close|shut)\b/.test(normalized)&&/#\d+/.test(normalized));
- const asksIssues=/\b(issue|issues)\b/.test(normalized)&&/\b(create|open|update|edit|modify|close|reopen)\b/.test(normalized);\n const asksPrepareRelease=/\brelease\b/.test(normalized)&&/\b(prepare|draft|create|generate|release notes)\b/.test(normalized);\n const asksCodeChange=!asksPullRequests&&!asksIssues&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
+ const asksIssues=/\b(issue|issues)\b/.test(normalized)&&/\b(create|open|update|edit|modify|close|reopen)\b/.test(normalized);
+ const asksPrepareRelease=/\brelease\b/.test(normalized)&&/\b(prepare|draft|create|generate|release notes)\b/.test(normalized);
+ const asksCodeChange=!asksPullRequests&&!asksIssues&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
  if(asksCodeChange){
   const requestedFilePath=request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1]??"";
   if(!requestedFilePath){
