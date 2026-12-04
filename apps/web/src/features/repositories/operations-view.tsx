@@ -4,9 +4,6 @@ import { Badge, Button, Icon, Surface } from "../../components/ui";
 import {
   createRepositoryOperationPlan,
   executeRepositoryOperation,
-  fetchRepositoryBranches,
-  fetchRepositoryStashes,
-  fetchRepositoryRemotes,
   rejectRepositoryOperationPlan
 } from "./local-agent-client";
 import { createGitOperationRouter } from "./operation-router";
@@ -14,11 +11,10 @@ import { createGitOperationRouter } from "./operation-router";
 interface OperationsViewProps {
   path: string;
   token: string;
-  onRefresh: () => void;
   onActionComplete: (summary: string, status?: "success" | "error") => Promise<void>;
 }
 
-export function OperationsView({ path, token, onRefresh, onActionComplete }: OperationsViewProps) {
+export function OperationsView({ path, token, onActionComplete }: OperationsViewProps) {
   const [branches, setBranches] = useState<GitBranch[]>([]);
   const [stashes, setStashes] = useState<GitStash[]>([]);
   const [remotes, setRemotes] = useState<GitRemote[]>([]);
@@ -44,24 +40,6 @@ export function OperationsView({ path, token, onRefresh, onActionComplete }: Ope
     }
   });
 
-  async function refreshLists() {
-    const [nextBranches, nextStashes, nextRemotes] = await Promise.all([
-      fetchRepositoryBranches(path, token),
-      fetchRepositoryStashes(path, token),
-      fetchRepositoryRemotes(path, token)
-    ]);
-    setBranches(nextBranches.filter((branch) => branch.kind === "local"));
-    setStashes(nextStashes);
-    setRemotes(nextRemotes);
-    setRemoteName(current => current && nextRemotes.some(remote => remote.name === current) ? current : nextRemotes[0]?.name ?? "");
-    setSyncBranch(current => current && nextBranches.some(branch => branch.kind === "local" && branch.name === current) ? current : nextBranches.find(branch => branch.kind === "local" && branch.current)?.name ?? "");
-    setSelectedBranch((current) => current && nextBranches.some((branch) => branch.kind === "local" && branch.name === current)
-      ? current
-      : nextBranches.find((branch) => branch.kind === "local" && !branch.current)?.name ?? "");
-    setSelectedStash((current) => current && nextStashes.some((stash) => stash.selector === current)
-      ? current
-      : nextStashes[0]?.selector ?? "");
-  }
 
   useEffect(() => {
     let active = true;
