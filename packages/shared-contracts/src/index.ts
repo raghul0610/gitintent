@@ -129,6 +129,22 @@ export interface GitOperationResult {
   repository: RepositoryStatus;
 }
 
+export interface LocalFileEditPlan {
+  id: string;
+  path: string;
+  summary: string;
+  currentContent: string;
+  proposedContent: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface LocalFileEditResult {
+  path: string;
+  summary: string;
+  verified: true;
+}
+
 export interface GitDiff {
   path: string | null;
   scope: "working" | "staged" | "commit";
