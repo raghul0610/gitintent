@@ -11,7 +11,7 @@ export interface CloudPullRequest { number:number; title:string; state:string; d
 export interface CloudIssue { number:number; title:string; state:"open"|"closed"; author:string; updatedAt:string; url:string; labels:string[]; comments:number; isPullRequest:boolean }
 export interface CloudRelease { id:number; name:string; tagName:string; draft:boolean; prerelease:boolean; publishedAt:string|null; url:string; body:string }
 export interface CloudWorkflowRun { id:number; name:string; displayTitle:string; status:string; conclusion:string|null; branch:string; event:string; createdAt:string; url:string }
-async function request<T>(action:string,id:number,params:Record<string,string>={}):Promise<T>{
+async function request<T>(action:string,id:number,params:Record<string,string>={},method:"GET"|"POST"="GET"):Promise<T>{
  if(!supabase)throw new Error("Supabase is not configured.");
  const {data:{session},error}=await supabase.auth.getSession();
  if(error||!session?.access_token)throw new Error("Your GitIntent session has expired. Sign in again.");
@@ -19,7 +19,7 @@ async function request<T>(action:string,id:number,params:Record<string,string>={
  if(!baseUrl||!key)throw new Error("Supabase environment configuration is missing.");
  const url=new URL(baseUrl+"/functions/v1/github-app-install");url.searchParams.set("action",action);url.searchParams.set("repository_id",String(id));
  for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
- const response=await fetch(url,{headers:{Authorization:"Bearer "+session.access_token,apikey:key}});
+ const response=await fetch(url,{method,headers:{Authorization:"Bearer "+session.access_token,apikey:key,"Content-Type":"application/json"}});
  const result=await response.json().catch(()=>({})) as {error?:string}&T;
  if(!response.ok)throw new Error(result.error??`GitHub workspace request failed (${response.status}).`);
  return result;
@@ -35,3 +35,4 @@ export const getCloudPullRequests=(id:number)=>request<{pullRequests:CloudPullRe
 export const getCloudIssues=(id:number)=>request<{issues:CloudIssue[]}>("workspace-issues",id);
 export const getCloudReleases=(id:number)=>request<{releases:CloudRelease[]}>("workspace-releases",id);
 export const getCloudWorkflowRuns=(id:number)=>request<{workflowRuns:CloudWorkflowRun[]}>("workspace-workflow-runs",id);
+export const rerunFailedWorkflowJobs=(id:number,runId:number)=>request<{success:boolean;workflowRun:CloudWorkflowRun}>("workspace-rerun-failed-jobs",id,{run_id:String(runId)},"POST");
