@@ -54,7 +54,7 @@ export function LocalFileEditComposer({ repositoryPath, token, onCompleted }: {
   return (
     <Surface className="p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-sm font-semibold">AI code edits</h2><p className="mt-1 text-[11px] text-ink-muted">Generate a proposal for one existing text file in this repository.</p></div>
+        <div><h2 className="text-sm font-semibold">AI code edits</h2><p className="mt-1 text-[11px] text-ink-muted">Generate a proposal for one existing text file in this repository.</p><p className="mt-2 text-[10px] leading-4 text-ink-muted">The selected file content is sent to your configured AI provider. Credential files such as .env, private keys, and certificates are blocked.</p></div>
         <Badge tone="warning">Review before applying</Badge>
       </div>
       <div className="mt-3 grid gap-2">
