@@ -171,7 +171,7 @@ export function CloudIntentAssistant({
         clarificationQuestion: null,
         relevantPaths: [],
         proposal: null,
-        provider: result.intent?.provider ?? provider
+        provider
       };
       setMessages(current => [...current, {
         id: crypto.randomUUID(), role: "assistant",
