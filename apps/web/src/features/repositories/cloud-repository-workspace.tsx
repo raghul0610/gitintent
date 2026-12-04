@@ -7,7 +7,7 @@ import { CloudIntentAssistant } from "./cloud-intent-assistant";
 import { OperationActivityBar } from "../../components/layout/operation-activity-bar";
 type Section="overview"|"files"|"branches"|"history"|"changes"|"pull-requests"|"issues"|"releases"|"actions"|"operations";
 const sections:{id:Section;label:string;icon:"folder"|"code"|"branch"|"history"|"fileDiff"|"pull"|"settings"}[]=[
- {id:"overview",label:"Overview",icon:"folder"},{id:"files",label:"Files",icon:"code"},{id:"branches",label:"Branches",icon:"branch"},{id:"history",label:"Commit graph",icon:"history"},{id:"changes",label:"Changes",icon:"fileDiff"},{id:"pull-requests",label:"Pull requests",icon:"pull"},{id:"issues",label:"Issues",icon:"alertCircle"},{id:"releases",label:"Releases",icon:"tag"},{id:"actions",label:"Actions",icon:"play"},{id:"operations",label:"Operations",icon:"settings"}
+ {id:"overview",label:"Overview",icon:"folder"},{id:"files",label:"Files",icon:"code"},{id:"branches",label:"Branches",icon:"branch"},{id:"history",label:"Commit graph",icon:"history"},{id:"changes",label:"Changes",icon:"fileDiff"},{id:"pull-requests",label:"Pull requests",icon:"pull"},{id:"issues",label:"Issues",icon:"fileDiff"},{id:"releases",label:"Releases",icon:"history"},{id:"actions",label:"Actions",icon:"settings"},{id:"operations",label:"Operations",icon:"settings"}
 ];
 function date(value:string|null){if(!value)return "Unknown date";const d=new Date(value);return Number.isNaN(d.getTime())?"Unknown date":new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(d)}
 export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:{repository:ConnectedRepository;onSwitchRepository:()=>void;userId:string}){
