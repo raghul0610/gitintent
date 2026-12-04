@@ -35,6 +35,7 @@ import {
   Tag,
   Undo2,
   Redo2,
+  Workflow,
   X,
   type LucideIcon
 } from "lucide-react";
@@ -76,6 +77,7 @@ export const ICONS = {
   tag: Tag,
   undo: Undo2,
   warning: AlertTriangle,
+  workflow: Workflow,
   close: X,
   commit: GitCommit
 } satisfies Record<string, LucideIcon>;
