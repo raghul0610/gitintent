@@ -230,7 +230,7 @@ export function createLocalAgentServer(options: LocalAgentOptions): Server {
       }
       if (pathname === "/v1/repositories/file-edits/plan-proposal") {
         sendJson(response, 200, {
-          plan: await planLocalFileEditFromProposal(body.path, body.filePath, body.summary, body.proposedContent)
+          plan: await planLocalFileEditFromProposal(body.path, body.filePath, body.summary, body.proposedContent, body.expectedContentHash)
         });
         return;
       }
