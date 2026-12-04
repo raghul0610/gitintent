@@ -106,6 +106,17 @@ async function workspaceRequest(action:string,a:any,uid:string,url:URL){
   const result=await gh(api+"/actions/runs?per_page=30",accessToken);
   return {workflowRuns:(result.workflow_runs??[]).map((run:any)=>({id:Number(run.id),name:String(run.name??"Workflow"),displayTitle:String(run.display_title??run.name??"Workflow run"),status:String(run.status??"unknown"),conclusion:typeof run.conclusion==="string"?run.conclusion:null,branch:String(run.head_branch??""),event:String(run.event??""),createdAt:String(run.created_at??""),url:String(run.html_url??"")}))};
  }
+ if(action==="workspace-rerun-failed-jobs"){
+  const runId=Number(url.searchParams.get("run_id"));
+  if(!Number.isSafeInteger(runId)||runId<=0)throw Error("A valid workflow run ID is required.");
+  const current=await gh(api+"/actions/runs/"+runId,accessToken);
+  if(Number(current.id)!==runId)throw Error("GitHub returned a different workflow run.");
+  if(current.status!=="completed"||!["failure","timed_out"].includes(String(current.conclusion??"")))throw Error("Only completed workflow runs with failed or timed-out jobs can be rerun.");
+  const rerun=await gh(api+"/actions/runs/"+runId+"/rerun-failed-jobs",accessToken,{method:"POST",body:JSON.stringify({})});
+  const verified=await gh(api+"/actions/runs/"+runId,accessToken);
+  if(!["queued","in_progress","completed"].includes(String(verified.status??"")))throw Error("GitHub did not confirm the workflow rerun request.");
+  return {success:true,workflowRun:{id:runId,name:String(verified.name??"Workflow"),displayTitle:String(verified.display_title??verified.name??"Workflow run"),status:String(verified.status??"unknown"),conclusion:typeof verified.conclusion==="string"?verified.conclusion:null,branch:String(verified.head_branch??""),event:String(verified.event??""),createdAt:String(verified.created_at??""),url:String(verified.html_url??"")}};
+ }
  throw Error("Unsupported workspace action.");
 }
 
@@ -590,6 +601,7 @@ if(req.method==="GET"&&action==="provider-credential-status")return json(await p
 if(req.method==="POST"&&action==="provider-credential-save"){const body=await req.json().catch(()=>({}));return json(await saveProviderCredential(a,u.id,body),200,o);}
 if(req.method==="POST"&&action==="provider-credential-delete"){const body=await req.json().catch(()=>({}));return json(await deleteProviderCredential(a,u.id,body),200,o);}
 if(req.method==="GET"&&action.startsWith("workspace-"))return json(await workspaceRequest(action,a,u.id,url),200,o);
+if(req.method==="POST"&&action==="workspace-rerun-failed-jobs")return json(await workspaceRequest(action,a,u.id,url),200,o);
 if(req.method==="POST"&&action==="assistant-intent"){const body=await req.json().catch(()=>({}));const result=await assistantIntent(a,u.id,body);return json(result,200,o);}
 if(req.method==="POST"&&action==="cloud-operation-generate"){const body=await req.json().catch(()=>({}));return json(await generateCloudFileEdit(a,u.id,body),200,o);}
 if(req.method==="POST"&&action==="cloud-operation-plan"){const body=await req.json().catch(()=>({}));return json(await createCloudOperationPlan(a,u.id,body),201,o);}
