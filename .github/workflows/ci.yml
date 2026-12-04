@@ -15,6 +15,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Supabase Edge Function
+        run: deno check --node-modules-dir=auto --no-lock supabase/functions/github-app-install/index.ts
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:

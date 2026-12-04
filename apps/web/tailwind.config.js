@@ -29,7 +29,7 @@ export default {
       },
       boxShadow: {
         panel: "0 18px 48px rgb(0 0 0 / 0.24)",
-        focus: "0 0 0 3px rgb(185 160 255 / 0.2)"
+        focus: "0 0 0 3px rgb(255 138 36 / 0.24)"
       }
     }
   },
