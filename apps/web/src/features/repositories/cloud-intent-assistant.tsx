@@ -109,7 +109,9 @@ export function CloudIntentAssistant({
       const text = result.release ? `Draft release ${result.release.tagName} was created and verified. It has not been published.\\n${result.release.url}` : result.issue ? `Issue #${result.issue.number} was verified on GitHub: ${result.issue.title} (${result.issue.state}).\\n${result.issue.url}` : result.pullRequest ? `Pull request #${result.pullRequest.number} was successfully closed: ${result.pullRequest.title}.\\n${result.pullRequest.url}` : result.commit ? `Commit ${result.commit.sha.slice(0, 7)} was created on ${result.commit.branch}.\\n${result.commit.url}` : "The approved operation completed.";
       resolvePlanInChat(planId);
       setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text }]);
-      if (result.pullRequest) onNavigate("pull-requests");\n      if (result.issue) onNavigate("issues");\n      if (result.release) onNavigate("releases");
+      if (result.pullRequest) onNavigate("pull-requests");
+      if (result.issue) onNavigate("issues");
+      if (result.release) onNavigate("releases");
       if (result.commit && refreshPath) onOpenFile(refreshPath);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The approved operation failed.");
