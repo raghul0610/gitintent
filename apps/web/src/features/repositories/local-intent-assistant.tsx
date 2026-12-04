@@ -132,7 +132,6 @@ export function LocalIntentAssistant({
     if (/\\b(unstaged|working tree|modified files|changes)\\b/i.test(request) && /\\b(show|list|inspect|open|what|which|any|have|there)\\b/i.test(request)) {
       setBusy(true);
       try {
-        const changed = repository.changes.filter(change => change.worktreeStatus !== " " && change.worktreeStatus !== "?");
         const candidates = repository.changes.filter(change => change.worktreeStatus !== " " && change.worktreeStatus !== "");
         const files = candidates.slice(0, 20);
         const patches = await Promise.all(files.map(async change => {
