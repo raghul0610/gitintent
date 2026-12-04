@@ -32,6 +32,7 @@ interface RepositoryWorkspaceProps {
   refreshing: boolean;
   refreshError: string | null;
   onRefresh: () => void;
+  onActionComplete: (summary: string, status?: "success" | "error") => Promise<void>;
 }
 
 function ChangeRow({
@@ -665,7 +666,8 @@ export function RepositoryWorkspace({
   focusedCommitHash = null,
   refreshing,
   refreshError,
-  onRefresh
+  onRefresh,
+  onActionComplete
 }: RepositoryWorkspaceProps) {
   const githubAreas: Array<{ id: IntentDestination; label: string }> = [
     { id: "pull-requests", label: "Pull requests" },
@@ -691,7 +693,7 @@ export function RepositoryWorkspace({
   if (section === "stashes") return <StashesView path={repository.path} token={agentToken} />;
   if (section === "remotes") return <RemotesView path={repository.path} token={agentToken} />;
   if (section === "tags") return <TagsView path={repository.path} token={agentToken} />;
-  if (section === "operations") return <OperationsView path={repository.path} token={agentToken} onRefresh={onRefresh} />;
+  if (section === "operations") return <OperationsView path={repository.path} token={agentToken} onRefresh={onRefresh} onActionComplete={onActionComplete} />;
   if (section === "github") {
     const activeArea = githubAreas.find((area) => area.id === activeGitHubArea) ?? githubAreas[0];
     return (
