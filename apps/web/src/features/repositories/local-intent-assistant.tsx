@@ -220,8 +220,8 @@ export function LocalIntentAssistant({
           }
         }));
         const plan = await createRepositoryOperationPlan(repository.path, token, { type: "stage-all" });
-        const review = patches.map(item => "FILE: " + item.path + "\\n" + item.patch).join("\\n\\n");
-        const text = "I inspected the unstaged working tree and prepared a stage-all plan for " + (repository.counts.unstaged + repository.counts.untracked) + " file(s).\\n\\nAffected files:\\n" + (files.length ? files.map(file => "• " + file.path).join("\\n") : "No unstaged or untracked files were found.") + (review ? "\\n\\nFile diffs:\\n" + review : "") + (repository.changes.length > 20 ? "\\n\\nShowing the first 20 files." : "") + "\\n\\nNothing has been staged yet. Approve the plan below to continue.";
+        const review = patches.map(item => "FILE: " + item.path + "\n" + item.patch).join("\n\n");
+        const text = "I inspected the unstaged working tree and prepared a stage-all plan for " + (repository.counts.unstaged + repository.counts.untracked) + " file(s).\n\nAffected files:\n" + (files.length ? files.map(file => "• " + file.path).join("\n") : "No unstaged or untracked files were found.") + (review ? "\n\nFile diffs:\n" + review : "") + (repository.changes.length > 20 ? "\n\nShowing the first 20 files." : "") + "\n\nNothing has been staged yet. Approve the plan below to continue.";
         setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text, plan }]);
       } catch (reason) {
         setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not prepare the staging plan." }]);
