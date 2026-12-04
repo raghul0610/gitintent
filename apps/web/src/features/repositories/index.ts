@@ -1,16 +1,13 @@
-export { RepositoryConnectDialog } from "./repository-connect-dialog";
-export { RepositoryWorkspace } from "./repository-workspace";
+export { CloudRepositoryWorkspace } from "./cloud-repository-workspace";
+export { CloudIntentAssistant } from "./cloud-intent-assistant";
 export {
-  discoverLocalRepository,
-  getLocalAgentHealth,
-  refreshLocalRepository,
-  fetchRepositoryBranches,
-  fetchRepositoryCommits,
-  fetchRepositoryDiff,
-  fetchRepositoryStashes,
-  fetchRepositoryRemotes,
-  fetchRepositoryTags,
-  createRepositoryOperationPlan,
-  executeRepositoryOperation,
-  interpretRepositoryIntent
-} from "./local-agent-client";
+  askCloudAssistant,
+  getProviderCredentialStatus,
+  saveProviderCredential,
+  deleteProviderCredential
+} from "./cloud-assistant";
+export {
+  createCloudOperationPlan,
+  approveCloudOperation,
+  rejectCloudOperation
+} from "./cloud-operations";
