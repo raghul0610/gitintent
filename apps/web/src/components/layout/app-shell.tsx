@@ -86,15 +86,11 @@ export function AppShell() {
           </div>
         </main>
       ) : repository ? (
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3 sm:p-4 lg:p-5">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-1.5 sm:p-2 lg:p-2.5">
           <CloudRepositoryWorkspace repository={repository} userId={user?.id ?? "anonymous"} onSwitchRepository={switchRepository} />
         </main>
       ) : null}
 
-      <footer className="flex h-8 shrink-0 items-center justify-between border-t border-line bg-surface/80 px-4 text-[10px] text-ink-muted sm:px-6">
-        <span>{repository ? `GitHub repository · ${repository.full_name}` : "No repository selected"}</span>
-        <span className="font-mono">GITINTENT · 0.1.0 · CLOUD</span>
-      </footer>
     </div>
   );
 }
