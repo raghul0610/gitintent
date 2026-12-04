@@ -358,7 +358,7 @@ async function assistantIntent(a:any,uid:string,body:any){
    if(target?.pull_request)target=null;
    const title=request.match(/\btitle\s*=\s*([^;|]+)/i)?.[1]?.trim();
    const bodyMatch=request.match(/\bbody\s*=\s*([\s\S]+?)(?=;\s*state\s*=|$)/i);
-   const state=request.match(/\bstate\s*=\s*(open|closed)\b/i)?.[1]?.toLowerCase();
+   const state=request.match(/\bstate\s*=\s*(open|closed)\b/i)?.[1]?.toLowerCase()??( /\bclose\b/.test(normalized)?"closed":/\breopen\b/.test(normalized)?"open":undefined);
    if(target&&(title||bodyMatch||state))payload={issue_number:issueNumber,...(title?{title}:{}),...(bodyMatch?{body:bodyMatch[1].trim()}:{}),...(state?{state}:{})};
    if(!payload){answer=target?"Specify fields, e.g. update issue #"+issueNumber+": title=New title; state=closed.":"Issue #"+issueNumber+" was not found, or the number refers to a pull request.";intent={...intent,kind:"clarification",destination:"issues",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};}
   }else{answer="Use: update issue #123: title=New title; state=closed. To create: create issue: Title | Description.";intent={...intent,kind:"clarification",destination:"issues",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};}
