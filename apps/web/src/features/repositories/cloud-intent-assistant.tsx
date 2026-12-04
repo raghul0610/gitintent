@@ -12,7 +12,7 @@ export function CloudIntentAssistant({
   userId: string;
   repositoryName: string;
   branch: string;
-  onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "operations") => void;
+  onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "issues" | "releases" | "actions" | "operations") => void;
   onOpenFile: (path: string) => void;
   onSelectCommit: (oneBasedIndex: number) => boolean;
 }) {
