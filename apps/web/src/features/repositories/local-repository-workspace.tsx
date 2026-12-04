@@ -50,7 +50,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
     setRepository(initialRepository);
   }, [initialRepository]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     setRefreshing(true);
     setRefreshError(null);
     try {
@@ -58,9 +58,10 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
       setRepository(nextRepository);
       setRemotes(nextRemotes);
       setWorkspaceRevision(revision => revision + 1);
+      return true;
     } catch (error) {
       setRefreshError(error instanceof Error ? error.message : "Could not refresh the local repository.");
-      throw error;
+      return false;
     } finally {
       setRefreshing(false);
     }
@@ -139,7 +140,7 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
           />
         </div>
         <div role="separator" aria-label="Resize intent assistant" aria-orientation="vertical" aria-valuemin={320} aria-valuemax={640} aria-valuenow={assistantWidth} tabIndex={0} onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={resizeAssistant} onKeyDown={event => { if (event.key === "ArrowLeft") setAssistantWidth(width => Math.min(640, width + 12)); if (event.key === "ArrowRight") setAssistantWidth(width => Math.max(320, width - 12)); }} className="hidden h-full w-1 cursor-col-resize touch-none rounded-full bg-transparent hover:bg-accent/50 focus-visible:bg-accent/60 xl:block" />
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto"><LocalIntentAssistant repository={repository} token={agentToken} userId={userId} onNavigate={setSection} onActionComplete={async summary => { await refresh(); setLastActionResult({ summary, verifiedAt: new Date().toISOString() }); }} /></div>
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto"><LocalIntentAssistant repository={repository} token={agentToken} userId={userId} onNavigate={setSection} onActionComplete={async summary => { const refreshed = await refresh(); if (!refreshed) throw new Error("The Local Agent completed and verified the Git operation, but the workspace could not refresh. Use Refresh before relying on the displayed repository state."); setLastActionResult({ summary, verifiedAt: new Date().toISOString() }); }} /></div>
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[10px] text-ink-muted">
         <span>Local workspace · Git operations require an approved plan</span>
