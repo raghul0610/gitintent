@@ -278,6 +278,17 @@ async function createClosePullRequestPlan(a:any,uid:string,repository:any,reposi
  return {id:data.id,number,title:String(pr.title??""),url:String(pr.html_url??""),headSha,targetBranch:branch,status:data.status,expiresAt:data.expires_at,runId:run.data.id};
 }
 
+async function createIssueOperationPlan(a:any,uid:string,repository:any,branch:string,branchHeadSha:string,operationType:"create-issue"|"update-issue",payload:any,issue:any=null){
+ const summary=operationType==="create-issue"?"Create issue: "+payload.title:"Update issue #"+payload.issue_number;
+ const {data,error}=await a.from("cloud_operation_plans").insert({user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,github_repository_id:repository.github_repository_id,repository_full_name:repository.full_name,target_branch:branch,base_commit_sha:branchHeadSha,operation_type:operationType,summary:summary.slice(0,500),commit_message:summary.slice(0,200),files:[],operation_payload:payload,issue_number:operationType==="update-issue"?Number(issue.number):null,issue_updated_at:operationType==="update-issue"?issue.updated_at:null,status:"awaiting_approval",expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,summary,target_branch,base_commit_sha,status,expires_at,issue_number").single();
+ if(error||!data)throw Error("Could not prepare the issue operation: "+String(error?.message??"database insert returned no row").slice(0,400));
+ const run=await a.from("cloud_operation_runs").insert({user_id:uid,repository_id:repository.id,operation_type:operationType,summary:data.summary,status:"awaiting_approval"}).select("id").single();
+ if(run.error||!run.data)throw Error("Could not create issue operation activity record.");
+ await a.from("cloud_operation_plans").update({run_id:run.data.id}).eq("id",data.id).eq("user_id",uid);
+ await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval","Issue operation prepared","Review the exact issue changes and explicitly approve them.");
+ return {id:data.id,summary:data.summary,issueNumber:data.issue_number,status:data.status,expiresAt:data.expires_at,runId:run.data.id};
+}
+
 async function assistantIntent(a:any,uid:string,body:any){
  const repositoryId=Number(body.repository_id),ref=typeof body.ref==="string"?body.ref.trim():"",request=typeof body.request==="string"?body.request.trim():"";
  const provider=typeof body.provider==="string"?body.provider.trim():"";
@@ -314,7 +325,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  const asksRecent=/\b(recent|latest)\b/.test(normalized)&&/\b(commit|commits|history|log)\b/.test(normalized);
  let evidenceCommit:any=null;
  const asksPullRequests=/\b(pull requests?|prs?)\b/.test(normalized)||(/\b(close|shut)\b/.test(normalized)&&/#\d+/.test(normalized));
- const asksCodeChange=!asksPullRequests&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
+ const asksIssues=/\b(issue|issues)\b/.test(normalized)&&/\b(create|open|update|edit|modify|close|reopen)\b/.test(normalized);\n const asksCodeChange=!asksPullRequests&&!asksIssues&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
  if(asksCodeChange){
   const requestedFilePath=request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1]??"";
   if(!requestedFilePath){
@@ -333,6 +344,30 @@ async function assistantIntent(a:any,uid:string,body:any){
    const plan=planResult.plan;
    answer="I prepared a proposed edit for "+requestedFilePath+" on "+ref+". Nothing has been committed yet. Review the original and proposed content, then explicitly approve or reject the change.\n\n"+generated.proposal.summary+"\nPlan expires in 10 minutes.";
    intent={...intent,kind:"operation-request",destination:"files",confidence:1,explanation:answer,clarificationQuestion:null,relevantPaths:[requestedFilePath],proposal:{summary:generated.proposal.summary,steps:["Review the complete proposed file content below.","Approve to create a commit on "+ref+", or reject to discard the plan."],executable:false,operationType:"commit-files",planId:plan.id,fileChanges:[{path:requestedFilePath,original:generated.proposal.original,content:generated.proposal.content}]},provider:"repository-data"};
+  }
+ }else if(asksIssues){
+  const createIssue=/\b(create|open)\b/.test(normalized),updateIssue=/\b(update|edit|modify|close|reopen)\b/.test(normalized);
+  const issueNumber=Number(normalized.match(/#(\d+)/)?.[1]??0);
+  let payload:any=null,target:any=null;
+  if(createIssue){
+   const match=request.match(/(?:create|open)\s+(?:a\s+)?issue\s*[:：-]\s*(.+?)\s*\|\s*([\s\S]+)/i);
+   if(match){const title=match[1].trim(),bodyText=match[2].trim();if(title.length<=256&&bodyText.length<=60000)payload={title,body:bodyText};}
+   if(!payload){answer="I can prepare an issue, but I need its title and description. Use: create issue: <title> | <description>. No GitHub changes have been made.";intent={...intent,kind:"clarification",destination:"issues",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};}
+  }else if(updateIssue&&issueNumber){
+   target=await gh(api+"/issues/"+issueNumber,accessToken).catch((error:any)=>{if(String(error).includes("404"))return null;throw error;});
+   if(target?.pull_request)target=null;
+   const title=request.match(/\btitle\s*=\s*([^;|]+)/i)?.[1]?.trim();
+   const bodyMatch=request.match(/\bbody\s*=\s*([\s\S]+?)(?=;\s*state\s*=|$)/i);
+   const state=request.match(/\bstate\s*=\s*(open|closed)\b/i)?.[1]?.toLowerCase();
+   if(target&&(title||bodyMatch||state))payload={issue_number:issueNumber,...(title?{title}:{}),...(bodyMatch?{body:bodyMatch[1].trim()}:{}),...(state?{state}:{})};
+   if(!payload){answer=target?"Specify fields, e.g. update issue #"+issueNumber+": title=New title; state=closed.":"Issue #"+issueNumber+" was not found, or the number refers to a pull request.";intent={...intent,kind:"clarification",destination:"issues",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};}
+  }else{answer="Use: update issue #123: title=New title; state=closed. To create: create issue: Title | Description.";intent={...intent,kind:"clarification",destination:"issues",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};}
+  if(payload){
+   if(payload.title!==undefined&&(!payload.title||payload.title.length>256))throw Error("Issue titles must contain 1–256 characters.");
+   if(payload.body!==undefined&&payload.body.length>60000)throw Error("Issue descriptions are limited to 60,000 characters.");
+   const plan=await createIssueOperationPlan(a,uid,repository,ref,headSha,createIssue?"create-issue":"update-issue",payload,target);
+   answer="Prepared an approval-required GitHub issue operation for "+repository.full_name+". "+plan.summary+". No GitHub changes have been made. Review and explicitly approve below. The plan expires in 10 minutes.";
+   intent={...intent,kind:"operation-request",destination:"issues",confidence:1,explanation:answer,clarificationQuestion:null,proposal:{summary:plan.summary,steps:[createIssue?"Create the issue with the supplied title and description.":"Apply only the specified fields to issue #"+issueNumber+".","GitHub will revalidate the issue before applying an update.","Approve to execute, or decline to discard the plan."],executable:false,operationType:createIssue?"create-issue":"update-issue",planId:plan.id,issueNumber:createIssue?undefined:issueNumber},provider:"repository-data"};
   }
  }else if(asksPullRequests){
  const asksClosePullRequest=asksPullRequests&&/\b(close|shut)\b/.test(normalized);
@@ -568,6 +603,31 @@ async function approveCloudOperation(a:any,uid:string,body:any){
    await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
    if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Pull request closed","Closed pull request #"+number+" after verifying its head SHA.");}
    return {success:true,pullRequest:{number,title:verified.title,state:verified.state,url:verified.html_url}};
+  }
+  if(plan.operation_type==="create-issue"||plan.operation_type==="update-issue"){
+   const payload=plan.operation_payload&&typeof plan.operation_payload==="object"?plan.operation_payload:{};
+   let issue:any;
+   if(plan.operation_type==="create-issue"){
+    if(typeof payload.title!=="string"||!payload.title.trim()||payload.title.length>256||typeof payload.body!=="string"||payload.body.length>60000)throw Error("Stored issue creation plan is invalid.");
+    issue=await gh(api+"/issues",accessToken,{method:"POST",body:JSON.stringify({title:payload.title,body:payload.body})});
+   }else{
+    const number=Number(plan.issue_number);
+    if(!Number.isSafeInteger(number)||number<=0||!plan.issue_updated_at)throw Error("Stored issue update plan is invalid.");
+    const current=await gh(api+"/issues/"+number,accessToken);
+    if(Number(current.number)!==number||current.pull_request||current.updated_at!==plan.issue_updated_at)throw Error("The issue changed after planning. Refresh it and prepare a new operation.");
+    const patch:any={};for(const key of ["title","body","state"])if(Object.prototype.hasOwnProperty.call(payload,key))patch[key]=payload[key];
+    if(!Object.keys(patch).length)throw Error("The issue update contains no changes.");
+    if(patch.title!==undefined&&(typeof patch.title!=="string"||!patch.title.trim()||patch.title.length>256))throw Error("Issue title must contain 1–256 characters.");
+    if(patch.body!==undefined&&(typeof patch.body!=="string"||patch.body.length>60000))throw Error("Issue body exceeds the allowed length.");
+    if(patch.state!==undefined&&!["open","closed"].includes(patch.state))throw Error("Invalid issue state.");
+    issue=await gh(api+"/issues/"+number,accessToken,{method:"PATCH",body:JSON.stringify(patch)});
+   }
+   if(!Number.isSafeInteger(Number(issue.number))||typeof issue.html_url!=="string")throw Error("GitHub did not return a verifiable issue.");
+   const verified=await gh(api+"/issues/"+Number(issue.number),accessToken);
+   if(Number(verified.number)!==Number(issue.number)||verified.title!==issue.title)throw Error("Issue operation verification failed.");
+   await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
+   if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Issue operation verified","Verified GitHub issue #"+Number(verified.number)+".");}
+   return {success:true,issue:{number:Number(verified.number),title:String(verified.title),state:String(verified.state),url:String(verified.html_url)}};
   }
   const ref=await gh(api+"/git/ref/heads/"+encodeURIComponent(plan.target_branch),accessToken);
   if(ref.object?.sha!==plan.base_commit_sha){await a.from("cloud_operation_plans").update({status:"stale"}).eq("id",planId);throw Error("Branch HEAD changed after planning. Prepare a fresh diff.");}
