@@ -163,7 +163,16 @@ export function CloudIntentAssistant({
     try {
       const history = messages.filter(message => message.id !== "welcome").slice(-12).map(message => ({ role: message.role, content: message.text }));
       const result = await askCloudAssistant(repositoryId, branch, request, provider, model, history);
-      const intent = result.intent;
+      const intent: CloudAssistantIntent = result.intent ?? {
+        kind: "information",
+        destination: "general",
+        confidence: 0,
+        explanation: "The assistant returned an answer without structured intent metadata.",
+        clarificationQuestion: null,
+        relevantPaths: [],
+        proposal: null,
+        provider: result.provider ?? provider
+      };
       setMessages(current => [...current, {
         id: crypto.randomUUID(), role: "assistant",
         text: result.answer ?? (intent.kind === "clarification" ? intent.clarificationQuestion ?? "Could you clarify what you want to do?" : intent.explanation),
