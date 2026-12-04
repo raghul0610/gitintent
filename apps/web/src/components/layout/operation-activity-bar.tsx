@@ -60,7 +60,7 @@ export function OperationActivityBar() {
   if (!latest && !loadError) return null;
 
   return (
-    <section aria-label="Cloud operation activity" className="mb-5 rounded-xl border border-line bg-surface px-4 py-3">
+    <section aria-label="Cloud operation activity" className="mb-0 rounded-lg border border-line bg-surface px-2.5 py-2">
       {latest ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -70,7 +70,7 @@ export function OperationActivityBar() {
               <span className="text-xs text-ink-muted">·</span>
               <span className="text-xs font-medium text-ink-secondary">{latest.step}</span>
             </div>
-            <p className="mt-1 truncate text-sm text-ink">{latest.message}</p>
+            <p className="mt-1 break-words text-xs leading-4 text-ink">{latest.message}</p>
           </div>
           <span className="shrink-0 text-[10px] text-ink-muted">{new Date(latest.created_at).toLocaleTimeString()}</span>
         </div>
@@ -78,9 +78,9 @@ export function OperationActivityBar() {
         <p role="status" className="text-xs text-ink-muted">Cloud activity is temporarily unavailable: {loadError}</p>
       )}
       {events.length > 1 ? (
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2">
+        <div className="mt-2 grid gap-1 border-t border-line pt-2">
           {events.slice(1, 4).map((event) => (
-            <span key={event.id} className="text-[10px] text-ink-muted">{event.step}: {event.message}</span>
+            <span key={event.id} className="break-words text-[10px] leading-4 text-ink-muted">{event.step}: {event.message}</span>
           ))}
         </div>
       ) : null}
