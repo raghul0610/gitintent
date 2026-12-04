@@ -6,7 +6,7 @@ const PRIVATE_KEY=(Deno.env.get("GITHUB_APP_PRIVATE_KEY")??"").replace(/\n/g,"\n
 const STATE_SECRET=Deno.env.get("GITHUB_INSTALL_STATE_SECRET")??"";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")??"";
 const SUPABASE_SECRET=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??(()=>{try{return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")??"{}").default??""}catch{return ""}})();
-const origins=(Deno.env.get("GITINTENT_WEB_ORIGIN")??"http://localhost:5173").split(",").map(x=>x.trim()).filter(Boolean);
+const origins=(Deno.env.get("GITINTENT_WEB_ORIGIN")??"https://gitintent.vercel.app,http://localhost:5173").split(",").map(x=>x.trim()).filter(Boolean);
 // Allow Vite's alternate localhost ports when 5173 is already occupied.
 // Non-local origins must still be explicitly configured in GITINTENT_WEB_ORIGIN.
 function isAllowedOrigin(origin:string){return origins.includes(origin)||/^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)}
