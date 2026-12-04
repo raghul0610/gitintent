@@ -6,9 +6,10 @@ import { approveCloudOperation, rejectCloudOperation } from "./cloud-operations"
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
 export function CloudIntentAssistant({
-  repositoryId, repositoryName, branch, onNavigate, onOpenFile, onSelectCommit
+  repositoryId, repositoryName, branch, userId, onNavigate, onOpenFile, onSelectCommit
 }: {
   repositoryId: number;
+  userId: string;
   repositoryName: string;
   branch: string;
   onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "operations") => void;
@@ -25,7 +26,7 @@ export function CloudIntentAssistant({
   const [encryptionConfigured, setEncryptionConfigured] = useState(false);
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [credentialMessage, setCredentialMessage] = useState<string | null>(null);
-  const historyKey = `gitintent:assistant-history:${repositoryId}`;
+  const historyKey = `gitintent:assistant-history:${userId}`;
   const [messages, setMessages] = useState<Message[]>(() => {
     try { const saved = window.localStorage.getItem(historyKey); if (saved) { const parsed = JSON.parse(saved) as Message[]; if (Array.isArray(parsed)) return parsed.slice(-100); } } catch { /* Ignore invalid or unavailable local history. */ }
     return [{ id: "welcome", role: "assistant", text: `Connected to ${repositoryName}. Ask about files, branches, commits, changes or pull requests. I can prepare reviewed changes when the required operation is available.` }];
@@ -51,6 +52,7 @@ export function CloudIntentAssistant({
   }, []);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" }); }, [messages, busy]);
+  useEffect(() => { const open = () => setSettingsOpen(true); window.addEventListener("gitintent:open-assistant-settings", open); return () => window.removeEventListener("gitintent:open-assistant-settings", open); }, []);
 
   async function saveKey() {
     if (!providerApiKey.trim() || credentialBusy) return;
@@ -171,7 +173,7 @@ export function CloudIntentAssistant({
   return <aside aria-label="Intent assistant" className="gitintent-assistant relative flex h-[min(86dvh,64rem)] min-h-[44rem] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface/70 xl:col-start-4 xl:row-start-1 2xl:sticky 2xl:top-0 2xl:h-full 2xl:min-h-0">
     <header className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
       <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Intent assistant</h2></div>
-      <div className="flex items-center gap-2"><Badge tone="neutral">Repository-aware</Badge><button type="button" aria-label="Assistant settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)} className="rounded-lg border border-line p-2 text-ink-secondary hover:bg-surface-hover"><Icon name="settings" size="sm"/></button></div>
+      <div className="flex items-center gap-2"><Badge tone="neutral">Repository-aware</Badge></div>
     </header>
     {settingsOpen ? <section aria-label="AI model settings" className="absolute inset-x-0 bottom-0 top-14 z-30 overflow-y-auto border-b border-line bg-surface p-4 shadow-2xl">
       <div className="mb-3 flex items-center justify-between"><button type="button" onClick={() => setSettingsOpen(false)} className="inline-flex items-center gap-2 text-sm font-semibold text-ink-secondary hover:text-ink"><Icon name="chevronLeft" size="sm"/>Back to chat</button><Badge tone={providerApiKey.trim() ? "warning" : savedCredential?.provider === provider ? "success" : "warning"}>{providerApiKey.trim() ? "Key entered · unsaved" : savedCredential?.provider === provider ? "Saved to account" : "Rules-only mode"}</Badge></div>
