@@ -160,7 +160,7 @@ export function CloudIntentAssistant({
     setBusy(true);
     try {
       const history = messages.filter(message => message.id !== "welcome").slice(-12).map(message => ({ role: message.role, content: message.text }));
-      const result = await askCloudAssistant(repositoryId, branch, request, provider, providerApiKey, model, history);
+      const result = await askCloudAssistant(repositoryId, branch, request, provider, model, history);
       const intent = result.intent;
       setMessages(current => [...current, {
         id: crypto.randomUUID(), role: "assistant",
