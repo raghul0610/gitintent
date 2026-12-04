@@ -299,6 +299,17 @@ async function createDraftReleasePlan(a:any,uid:string,repository:any,branch:str
  await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval","Release draft prepared","Review the release tag and generated notes. Approval creates a draft only; it will not publish.");
  return {id:data.id,summary:data.summary,status:data.status,expiresAt:data.expires_at,runId:run.data.id};
 }
+async function createReleasePublishPlan(a:any,uid:string,repository:any,branch:string,branchHeadSha:string,release:any){
+ const summary="Publish release "+release.tag_name+" for "+repository.full_name;
+ const payload={release_id:Number(release.id),tag_name:String(release.tag_name),release_updated_at:String(release.updated_at)};
+ const {data,error}=await a.from("cloud_operation_plans").insert({user_id:uid,repository_id:repository.id,installation_id:repository.github_installation_id,github_repository_id:repository.github_repository_id,repository_full_name:repository.full_name,target_branch:branch,base_commit_sha:branchHeadSha,operation_type:"publish-release",summary,commit_message:summary,files:[],operation_payload:payload,status:"awaiting_approval",expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,summary,status,expires_at").single();
+ if(error||!data)throw Error("Could not prepare the release publishing operation: "+String(error?.message??"database insert returned no row").slice(0,400));
+ const run=await a.from("cloud_operation_runs").insert({user_id:uid,repository_id:repository.id,operation_type:"publish-release",summary,status:"awaiting_approval"}).select("id").single();
+ if(run.error||!run.data)throw Error("Could not create release publishing activity record.");
+ await a.from("cloud_operation_plans").update({run_id:run.data.id}).eq("id",data.id).eq("user_id",uid);
+ await writeOperationEvent(a,uid,run.data.id,1,"awaiting_approval","Release publishing prepared","Review the existing draft release. Approval makes it publicly available.");
+ return {id:data.id,summary:data.summary,status:data.status,expiresAt:data.expires_at,runId:run.data.id};
+}
 async function assistantIntent(a:any,uid:string,body:any){
  const repositoryId=Number(body.repository_id),ref=typeof body.ref==="string"?body.ref.trim():"",request=typeof body.request==="string"?body.request.trim():"";
  const provider=typeof body.provider==="string"?body.provider.trim():"";
@@ -336,7 +347,7 @@ async function assistantIntent(a:any,uid:string,body:any){
  let evidenceCommit:any=null;
  const asksPullRequests=/\b(pull requests?|prs?)\b/.test(normalized)||(/\b(close|shut)\b/.test(normalized)&&/#\d+/.test(normalized));
  const asksIssues=/\b(issue|issues)\b/.test(normalized)&&/\b(create|open|update|edit|modify|close|reopen)\b/.test(normalized);
- const asksPrepareRelease=/\brelease\b/.test(normalized)&&/\b(prepare|draft|create|generate|release notes)\b/.test(normalized);
+ const asksPublishRelease=/\b(release|draft)\b/.test(normalized)&&/\b(publish|publish it|make public)\b/.test(normalized);\n const asksPrepareRelease=!asksPublishRelease&&/\brelease\b/.test(normalized)&&/\b(prepare|draft|create|generate|release notes)\b/.test(normalized);
  const asksCodeChange=!asksPullRequests&&!asksIssues&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
  if(asksCodeChange){
   const requestedFilePath=request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1]??"";
@@ -356,6 +367,24 @@ async function assistantIntent(a:any,uid:string,body:any){
    const plan=planResult.plan;
    answer="I prepared a proposed edit for "+requestedFilePath+" on "+ref+". Nothing has been committed yet. Review the original and proposed content, then explicitly approve or reject the change.\n\n"+generated.proposal.summary+"\nPlan expires in 10 minutes.";
    intent={...intent,kind:"operation-request",destination:"files",confidence:1,explanation:answer,clarificationQuestion:null,relevantPaths:[requestedFilePath],proposal:{summary:generated.proposal.summary,steps:["Review the complete proposed file content below.","Approve to create a commit on "+ref+", or reject to discard the plan."],executable:false,operationType:"commit-files",planId:plan.id,fileChanges:[{path:requestedFilePath,original:generated.proposal.original,content:generated.proposal.content}]},provider:"repository-data"};
+  }
+  }else if(asksPublishRelease){
+  const tag=request.match(/\b(v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\b/i)?.[1];
+  if(!tag){
+   answer="Specify the exact draft release tag to publish, for example: publish draft release v1.2.0. This will make the release publicly available only after a separate confirmation.";
+   intent={...intent,kind:"clarification",destination:"releases",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
+  }else{
+   const release=await gh(api+"/releases/tags/"+encodeURIComponent(tag),accessToken).catch((error:any)=>{if(String(error).includes("404"))return null;throw error;});
+   if(!release||release.draft!==true){
+    answer=release?"Release "+tag+" is already published. No operation is needed.":"I couldn't find a draft release with tag "+tag+". No changes were made.";
+    intent={...intent,kind:"information",destination:"releases",confidence:1,explanation:answer,clarificationQuestion:null,provider:"repository-data"};
+   }else if(!Number.isSafeInteger(Number(release.id))||typeof release.updated_at!=="string"){
+    throw Error("GitHub returned incomplete draft release metadata. Refresh the Releases view and try again.");
+   }else{
+    const plan=await createReleasePublishPlan(a,uid,repository,ref,headSha,release);
+    answer="Prepared a separate approval-required operation to publish draft release "+tag+". This will make it publicly visible on GitHub. No changes have been made yet. Review and explicitly approve within 10 minutes.";
+    intent={...intent,kind:"operation-request",destination:"releases",confidence:1,explanation:answer,clarificationQuestion:null,proposal:{summary:plan.summary,steps:["Verify the exact draft release and tag: "+tag+".","Approving will change the existing GitHub release from draft to published.","The release notes and tag will not be edited by this operation."],executable:false,operationType:"publish-release",planId:plan.id},provider:"repository-data"};
+   }
   }
  }else if(asksPrepareRelease){
   const tag=request.match(/\btag\s*(?:=|:|to)?\s*(v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\b/i)?.[1];
@@ -645,6 +674,21 @@ async function approveCloudOperation(a:any,uid:string,body:any){
    await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
    if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Pull request closed","Closed pull request #"+number+" after verifying its head SHA.");}
    return {success:true,pullRequest:{number,title:verified.title,state:verified.state,url:verified.html_url}};
+  }
+  if(plan.operation_type==="publish-release"){
+   const payload=plan.operation_payload&&typeof plan.operation_payload==="object"?plan.operation_payload:{};
+   const releaseId=Number(payload.release_id),tag=typeof payload.tag_name==="string"?payload.tag_name:"";
+   if(!Number.isSafeInteger(releaseId)||releaseId<=0||!/^v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)||typeof payload.release_updated_at!=="string")throw Error("Stored release publishing plan is invalid.");
+   const current=await gh(api+"/releases/"+releaseId,accessToken);
+   if(Number(current.id)!==releaseId||current.tag_name!==tag||current.draft!==true)throw Error("The draft release no longer matches this plan. Refresh Releases and prepare a new publishing operation.");
+   if(current.updated_at!==payload.release_updated_at)throw Error("The draft release was edited after this plan was prepared. Review it again before publishing.");
+   const published=await gh(api+"/releases/"+releaseId,accessToken,{method:"PATCH",body:JSON.stringify({draft:false})});
+   if(Number(published.id)!==releaseId||published.tag_name!==tag||published.draft!==false)throw Error("GitHub did not confirm that the release was published.");
+   const verified=await gh(api+"/releases/"+releaseId,accessToken);
+   if(verified.draft!==false||verified.tag_name!==tag)throw Error("Release publishing verification failed.");
+   await a.from("cloud_operation_plans").update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",planId);
+   if(run){await a.from("cloud_operation_runs").update({status:"completed",updated_at:new Date().toISOString()}).eq("id",run.id);await writeOperationEvent(a,uid,run.id,2,"completed","Release published","Verified published release "+tag+".");}
+   return {success:true,release:{id:releaseId,tagName:tag,name:String(verified.name??tag),draft:false,url:String(verified.html_url)}};
   }
   if(plan.operation_type==="create-release-draft"){
    const payload=plan.operation_payload&&typeof plan.operation_payload==="object"?plan.operation_payload:{};
