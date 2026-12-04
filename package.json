@@ -7,14 +7,13 @@
     "node": ">=20.0.0"
   },
   "workspaces": [
-    "apps/*",
+    "apps/web",
     "packages/*"
   ],
   "scripts": {
     "dev": "pnpm --filter @gitintent/web dev",
-    "build": "pnpm --filter @gitintent/web build && pnpm --filter @gitintent/local-agent build",
-    "typecheck": "pnpm --filter @gitintent/web typecheck && pnpm --filter @gitintent/local-agent typecheck",
-    "test": "pnpm --filter @gitintent/web test && pnpm --filter @gitintent/local-agent test",
-    "dev:agent": "pnpm --filter @gitintent/local-agent dev"
+    "build": "pnpm --filter @gitintent/web build",
+    "typecheck": "pnpm --filter @gitintent/web typecheck",
+    "test": "pnpm --filter @gitintent/web test"
   }
 }
