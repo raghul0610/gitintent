@@ -101,7 +101,8 @@ describe("RepositoryWorkspace", () => {
     agentToken: "test-token",
     refreshing: false,
     refreshError: null,
-    onRefresh: vi.fn()
+    onRefresh: vi.fn(),
+    onActionComplete: vi.fn().mockResolvedValue(undefined)
   };
 
   it("renders repository metadata and a working tree summary", () => {
