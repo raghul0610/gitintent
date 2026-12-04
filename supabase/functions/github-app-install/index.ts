@@ -750,8 +750,8 @@ if(req.method==="POST"&&action==="provider-credential-delete"){const body=await 
 if(req.method==="GET"&&action.startsWith("workspace-"))return json(await workspaceRequest(action,a,u.id,url),200,o);
 if(req.method==="POST"&&action==="workspace-rerun-failed-jobs")return json(await workspaceRequest(action,a,u.id,url),200,o);
 if(req.method==="POST"&&action==="assistant-intent"){const body=await req.json().catch(()=>({}));const result=await assistantIntent(a,u.id,body);return json(result,200,o);}
-if(req.method==="POST"&&action==="cloud-operation-generate"){const body=await req.json().catch(()=>({}));return json(await generateCloudFileEdit(a,u.id,body),200,o);}
-if(req.method==="POST"&&action==="cloud-operation-plan"){const body=await req.json().catch(()=>({}));return json(await createCloudOperationPlan(a,u.id,body),201,o);}
+if(req.method==="POST"&&action==="cloud-operation-generate")return json({error:"Direct repository file edits and commits are disabled in this cloud-only workspace."},410,o);
+if(req.method==="POST"&&action==="cloud-operation-plan")return json({error:"Direct repository file commits are disabled in this cloud-only workspace."},410,o);
 if(req.method==="POST"&&action==="cloud-operation-approve"){const body=await req.json().catch(()=>({}));return json(await approveCloudOperation(a,u.id,body),200,o);}
 if(req.method==="POST"&&action==="cloud-operation-reject"){const body=await req.json().catch(()=>({}));return json(await rejectCloudOperation(a,u.id,body),200,o);}
 return json({error:"Unsupported action."},404,o);
