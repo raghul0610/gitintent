@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { GitOperation, GitOperationPlan, LocalFileEditPlan, RepositoryStatus } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
-import { fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan, fetchRepositoryRemotes, fetchLocalFileForEdit, createLocalFileEditProposalPlan, executeLocalFileEditPlan, rejectLocalFileEditPlan } from "./local-agent-client";
+import { fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan, fetchRepositoryBranches, fetchRepositoryCommits, fetchRepositoryStashes, fetchRepositoryRemotes, fetchLocalFileForEdit, createLocalFileEditProposalPlan, executeLocalFileEditPlan, rejectLocalFileEditPlan } from "./local-agent-client";
 import { askSharedAssistant, askSharedFileEdit, deleteProviderCredential, getProviderCredentialStatus, saveProviderCredential } from "./cloud-assistant";
 
 type LocalDestination = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
@@ -311,11 +311,69 @@ export function LocalIntentAssistant({
     setBusy(true);
     try {
       const history = messages.filter(message => message.id !== "welcome").slice(-12).map(message => ({ role: message.role, content: message.text }));
-      const result = await askSharedAssistant(request, {
+      const [branchesResult, commitsResult, stashesResult, remotesResult] = await Promise.allSettled([
+        fetchRepositoryBranches(repository.path, token),
+        fetchRepositoryCommits(repository.path, token, 12),
+        fetchRepositoryStashes(repository.path, token),
+        fetchRepositoryRemotes(repository.path, token)
+      ]);
+      const repositoryContext = {
         workspace: "local",
-        repository: { name: repository.name, path: repository.path, branch: repository.branch, head: repository.head, clean: repository.isClean, ahead: repository.ahead, behind: repository.behind },
-        changes: { total: repository.counts.total, staged: repository.counts.staged, unstaged: repository.counts.unstaged, untracked: repository.counts.untracked, files: repository.changes.slice(0, 100).map(change => ({ path: change.path, kind: change.kind, indexStatus: change.indexStatus, worktreeStatus: change.worktreeStatus })) }
-      }, history);
+        repository: {
+          name: repository.name,
+          branch: repository.branch,
+          head: repository.head,
+          clean: repository.isClean,
+          ahead: repository.ahead,
+          behind: repository.behind
+        },
+        changes: {
+          total: repository.counts.total,
+          staged: repository.counts.staged,
+          unstaged: repository.counts.unstaged,
+          untracked: repository.counts.untracked,
+          files: repository.changes.slice(0, 60).map(change => ({
+            path: change.path,
+            kind: change.kind,
+            indexStatus: change.indexStatus,
+            worktreeStatus: change.worktreeStatus
+          }))
+        },
+        branches: branchesResult.status === "fulfilled"
+          ? branchesResult.value.slice(0, 40).map(branch => ({
+              name: branch.name,
+              kind: branch.kind,
+              current: branch.current,
+              commit: branch.commit,
+              upstream: branch.upstream,
+              ahead: branch.ahead,
+              behind: branch.behind
+            }))
+          : { unavailable: true },
+        recentCommits: commitsResult.status === "fulfilled"
+          ? commitsResult.value.slice(0, 12).map(commit => ({
+              hash: commit.shortHash,
+              subject: commit.subject,
+              author: commit.author,
+              authoredAt: commit.authoredAt,
+              refs: commit.refs.slice(0, 5)
+            }))
+          : { unavailable: true },
+        stashes: stashesResult.status === "fulfilled"
+          ? stashesResult.value.slice(0, 20).map(stash => ({
+              selector: stash.selector,
+              message: stash.message,
+              hash: stash.hash.slice(0, 12)
+            }))
+          : { unavailable: true },
+        remotes: remotesResult.status === "fulfilled"
+          ? remotesResult.value.slice(0, 10).map(remote => ({
+              name: remote.name,
+              url: remote.url
+            }))
+          : { unavailable: true }
+      };
+      const result = await askSharedAssistant(request, repositoryContext, history);
       setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.answer }]);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "The Local Agent could not interpret that request.";
