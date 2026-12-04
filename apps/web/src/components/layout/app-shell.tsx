@@ -7,8 +7,8 @@ import { Badge, Button, Icon } from "../ui";
 function Brand() {
   return (
     <a href="/" className="flex min-w-0 items-center gap-3" aria-label="GitIntent workspace home">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-hover text-accent">
-        <Icon name="branch" size="lg" />
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-accent/30 bg-[#f97316]/10 text-[#f97316]">
+        <svg viewBox="0 0 40 40" className="h-7 w-7" fill="none" aria-hidden="true"><path d="M11 8v24M11 13h10a8 8 0 0 1 8 8v11" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"/><circle cx="11" cy="8" r="4" fill="currentColor"/><circle cx="11" cy="32" r="4" fill="currentColor"/><circle cx="29" cy="32" r="4" fill="currentColor"/><path d="m23 16 6 5 6-5" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
       </span>
       <span className="truncate font-display text-xl font-bold tracking-tight text-ink">GitIntent</span>
     </a>
@@ -20,6 +20,13 @@ export function AppShell() {
   const [repository, setRepository] = useState<ConnectedRepository | null>(null);
   const [selecting, setSelecting] = useState(true);
   const [restoring, setRestoring] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(() => window.localStorage.getItem("gitintent:click-sounds") !== "off");
+
+  function toggleSounds() {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    window.localStorage.setItem("gitintent:click-sounds", next ? "on" : "off");
+  }
 
   useEffect(() => {
     let active = true;
@@ -65,6 +72,7 @@ export function AppShell() {
         <div className="flex shrink-0 items-center gap-2">
           {repository ? <Badge tone="success">{repository.repository_name}</Badge> : null}
           <span className="hidden max-w-44 truncate text-xs text-ink-muted lg:inline" title={user?.email ?? undefined}>{user?.email}</span>
+          <Button variant="ghost" size="sm" onClick={toggleSounds} aria-label={soundEnabled ? "Turn click sounds off" : "Turn click sounds on"}>{soundEnabled ? "Sound on" : "Sound off"}</Button>
           <Button variant="ghost" size="sm" onClick={() => window.dispatchEvent(new Event("gitintent:open-assistant-settings"))}><Icon name="settings" size="sm" /> Assistant settings</Button>
           <Button variant="ghost" size="sm" onClick={() => void signOut().catch(() => undefined)}>Sign out</Button>
         </div>

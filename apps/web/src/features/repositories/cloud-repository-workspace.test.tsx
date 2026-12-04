@@ -49,7 +49,7 @@ describe("CloudRepositoryWorkspace",()=>{
   fireEvent.click(await screen.findByRole("button",{name:"Operations"}));
   expect(screen.getByRole("heading",{name:"GitHub operations"})).toBeInTheDocument();
   expect(screen.getByText(/Each supported mutation is prepared by Intent Assistant and requires explicit approval/)).toBeInTheDocument();
-  expect(screen.getByText(/Source browsing is read-only/)).toBeInTheDocument();
+  expect(screen.getAllByText(/Source browsing is read-only/).length).toBeGreaterThan(0);
  });
  it("requires confirmation before rerunning failed workflow jobs",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
@@ -62,8 +62,8 @@ describe("CloudRepositoryWorkspace",()=>{
  });
  it("compares a selected branch with the default branch",async()=>{
   render(<CloudRepositoryWorkspace repository={repository} userId="test-user" onSwitchRepository={vi.fn()}/>);
-  await screen.findByRole("option",{name:"feature/demo"});
-  fireEvent.change(screen.getByLabelText("Branch / ref"),{target:{value:"feature/demo"}});
+  fireEvent.click(await screen.findByRole("button",{name:"Branches"}));
+  fireEvent.click(await screen.findByRole("button",{name:/feature\/demo/}));
   await waitFor(()=>expect(screen.getAllByText("Browsing: feature/demo").length).toBeGreaterThan(0));
   fireEvent.click(screen.getByRole("button",{name:"Changes"}));
   await waitFor(()=>expect(compareCloudBranches).toHaveBeenCalledWith(123,"main","feature/demo"));
