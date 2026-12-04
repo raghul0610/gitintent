@@ -347,7 +347,8 @@ async function assistantIntent(a:any,uid:string,body:any){
  let evidenceCommit:any=null;
  const asksPullRequests=/\b(pull requests?|prs?)\b/.test(normalized)||(/\b(close|shut)\b/.test(normalized)&&/#\d+/.test(normalized));
  const asksIssues=/\b(issue|issues)\b/.test(normalized)&&/\b(create|open|update|edit|modify|close|reopen)\b/.test(normalized);
- const asksPublishRelease=/\b(release|draft)\b/.test(normalized)&&/\b(publish|publish it|make public)\b/.test(normalized);\n const asksPrepareRelease=!asksPublishRelease&&/\brelease\b/.test(normalized)&&/\b(prepare|draft|create|generate|release notes)\b/.test(normalized);
+ const asksPublishRelease=/\b(release|draft)\b/.test(normalized)&&/\b(publish|publish it|make public)\b/.test(normalized);
+ const asksPrepareRelease=!asksPublishRelease&&/\brelease\b/.test(normalized)&&/\b(prepare|draft|create|generate|release notes)\b/.test(normalized);
  const asksCodeChange=!asksPullRequests&&!asksIssues&&/\b(create|write|edit|modify|update|implement|fix|refactor|delete|remove)\b/.test(normalized);
  if(asksCodeChange){
   const requestedFilePath=request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1]??"";
