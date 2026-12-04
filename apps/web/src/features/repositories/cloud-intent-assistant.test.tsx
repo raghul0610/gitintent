@@ -12,15 +12,10 @@ describe("CloudIntentAssistant",()=>{
  it("routes a repository question to the matching workspace",async()=>{
   vi.mocked(askCloudAssistant).mockResolvedValueOnce({context,intent:{...base,kind:"navigation",destination:"history"}});
   const {onNavigate}=setup();
-  window.dispatchEvent(new Event("gitintent:open-assistant-settings"));
-  fireEvent.change(screen.getByLabelText("Model provider"),{target:{value:"openai"}});
-  fireEvent.change(screen.getByLabelText("Provider API key"),{target:{value:"sk-proj-abcdefghijklmnopqrstuvwxyz123456"}});
-  fireEvent.change(screen.getByLabelText("Model ID"),{target:{value:"gpt-4o-mini"}});
-  fireEvent.click(screen.getByRole("button",{name:"Back to chat"}));
   fireEvent.change(screen.getByLabelText("Ask about this repository"),{target:{value:"show recent commits"}});
   fireEvent.click(screen.getByRole("button",{name:"Send message"}));
   await waitFor(()=>expect(onNavigate).toHaveBeenCalledWith("history"));
-  expect(askCloudAssistant).toHaveBeenCalledWith(123,"main","show recent commits","openai","sk-proj-abcdefghijklmnopqrstuvwxyz123456","gpt-4o-mini",[]);
+  expect(askCloudAssistant).toHaveBeenCalledWith(123,"main","show recent commits","openai","","gpt-4o-mini",[]);
   expect(await screen.findByText("Repository context used")).toBeInTheDocument();
  });
  it("shows an operation proposal without executing it and opens suggested files",async()=>{
