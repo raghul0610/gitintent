@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import type { GitOperationPlan, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { GitOperationPlan, LocalFileEditPlan, RepositoryStatus } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
-import { fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan, fetchRepositoryRemotes } from "./local-agent-client";
-import { askSharedAssistant, deleteProviderCredential, getProviderCredentialStatus, saveProviderCredential } from "./cloud-assistant";
+import { fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan, fetchRepositoryRemotes, fetchLocalFileForEdit, createLocalFileEditProposalPlan, executeLocalFileEditPlan, rejectLocalFileEditPlan } from "./local-agent-client";
+import { askSharedAssistant, askSharedFileEdit, deleteProviderCredential, getProviderCredentialStatus, saveProviderCredential } from "./cloud-assistant";
 
 type LocalDestination = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
-type Message = { id: string; role: "user" | "assistant"; text: string; plan?: GitOperationPlan };
+type Message = { id: string; role: "user" | "assistant"; text: string; plan?: GitOperationPlan; editPlan?: LocalFileEditPlan };
 
 export function LocalIntentAssistant({
   repository, token, userId, onNavigate
@@ -92,6 +92,28 @@ export function LocalIntentAssistant({
     } finally { setSettingsBusy(false); }
   }
 
+  async function approveEditPlan(plan: LocalFileEditPlan) {
+    setBusy(true);
+    try {
+      const result = await executeLocalFileEditPlan(repository.path, token, plan.id);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: `Updated ${result.path}. The Local Agent verified the written file. Review the resulting diff in Changes.` }]);
+      window.dispatchEvent(new Event("gitintent:refresh-local-repository"));
+      onNavigate("changes");
+    } catch (reason) {
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The approved file edit failed. No success was reported." }]);
+    } finally { setBusy(false); }
+  }
+
+  async function rejectEditPlan(plan: LocalFileEditPlan) {
+    setBusy(true);
+    try {
+      await rejectLocalFileEditPlan(repository.path, token, plan.id);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "File edit rejected. No files were changed." }]);
+    } catch (reason) {
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not reject the file edit." }]);
+    } finally { setBusy(false); }
+  }
+
   async function approvePlan(plan: GitOperationPlan) {
     setBusy(true);
     try {
@@ -119,6 +141,25 @@ export function LocalIntentAssistant({
     setInput("");
     setError(null);
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
+    if (/\b(create|write|edit|modify|update|implement|fix|refactor)\b/i.test(request)) {
+      const requestedPath = request.match(/(?:^|[\s\x60])((?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|json|css|md|sql|html|yml|yaml|toml))(?=$|[\s\x60])/i)?.[1];
+      if (!requestedPath) {
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "I can prepare a code edit directly from chat. Include the exact repository-relative file path, for example: update apps/web/src/App.tsx to add form validation. I will inspect the file and show the proposed replacement before asking for approval." }]);
+        return;
+      }
+      setBusy(true);
+      try {
+        const source = await fetchLocalFileForEdit(repository.path, token, requestedPath);
+        const history = messages.filter(message => message.id !== "welcome").slice(-12).map(message => ({ role: message.role, content: message.text }));
+        const generated = await askSharedFileEdit(request, { path: source.path, currentFileContent: source.content }, history);
+        const plan = await createLocalFileEditProposalPlan(repository.path, token, source.path, generated.proposal.summary, generated.proposal.content);
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "I inspected " + source.path + " and prepared a complete-file proposal using your shared assistant provider. Nothing has been written. Review the before-and-after content and approve or reject it below.", editPlan: plan }]);
+      } catch (reason) {
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not prepare the requested file edit." }]);
+      } finally { setBusy(false); }
+      return;
+    }
+
     const operationRequest = request.toLowerCase();
     let requestedOperation: { type: "unstage-all" } | { type: "commit"; message: string } | { type: "stash-save"; message: string } | { type: "stash-pop"; selector: string } | { type: "stash-apply"; selector: string } | { type: "remote-fetch"; remote: string } | { type: "remote-pull"; remote: string; branch: string } | { type: "remote-push"; remote: string; branch: string } | null = null;
     let operationDescription = "";
@@ -262,7 +303,7 @@ export function LocalIntentAssistant({
           <div key={message.id} className={message.role === "user" ? "ml-5 rounded-xl bg-accent/10 p-3" : "mr-2 rounded-xl border border-line bg-canvas p-3"}>
             <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{message.role === "user" ? "You" : "GitIntent"}</p>
             <p className="whitespace-pre-wrap text-xs leading-5 text-ink-secondary">{message.text}</p>
-            {message.plan ? <div className="mt-3 rounded-lg border border-line bg-surface p-3"><p className="text-xs font-semibold">{message.plan.summary}</p><p className="mt-1 text-[10px] text-ink-muted">Risk: {message.plan.risk} · Expires {new Date(message.plan.expiresAt).toLocaleTimeString()}</p>{message.plan.warnings.map(warning => <p key={warning} className="mt-1 text-[10px] text-warning">{warning}</p>)}<div className="mt-3 flex gap-2"><Button size="sm" disabled={busy} onClick={() => void approvePlan(message.plan!)}>Approve</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void rejectPlan(message.plan!)}>Reject</Button></div></div> : null}
+            {message.editPlan ? <div className="mt-3 rounded-lg border border-line bg-surface p-3"><p className="text-xs font-semibold">{message.editPlan.path}</p><p className="mt-1 text-xs text-ink-secondary">{message.editPlan.summary}</p><p className="mt-2 text-[10px] font-semibold uppercase text-ink-muted">Proposed complete file content</p><pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-canvas p-2 text-[10px] leading-4 text-ink-secondary">{message.editPlan.proposedContent}</pre><p className="mt-2 text-[10px] text-ink-muted">Original content is preserved until approval. Plan expires {new Date(message.editPlan.expiresAt).toLocaleTimeString()}.</p><div className="mt-3 flex gap-2"><Button size="sm" disabled={busy} onClick={() => void approveEditPlan(message.editPlan!)}>Approve edit</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void rejectEditPlan(message.editPlan!)}>Reject</Button></div></div> : null}{message.plan ? <div className="mt-3 rounded-lg border border-line bg-surface p-3"><p className="text-xs font-semibold">{message.plan.summary}</p><p className="mt-1 text-[10px] text-ink-muted">Risk: {message.plan.risk} · Expires {new Date(message.plan.expiresAt).toLocaleTimeString()}</p>{message.plan.warnings.map(warning => <p key={warning} className="mt-1 text-[10px] text-warning">{warning}</p>)}<div className="mt-3 flex gap-2"><Button size="sm" disabled={busy} onClick={() => void approvePlan(message.plan!)}>Approve</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void rejectPlan(message.plan!)}>Reject</Button></div></div> : null}
           </div>
         ))}
         {busy ? <p className="text-xs text-ink-muted">Understanding your request…</p> : null}
