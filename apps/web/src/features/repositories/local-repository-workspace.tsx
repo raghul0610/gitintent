@@ -39,6 +39,12 @@ export function LocalRepositoryWorkspace({ repository: initialRepository, agentT
     setRepository(initialRepository);
   }, [initialRepository]);
 
+  useEffect(() => {
+    const refreshAfterAssistantAction = () => { void refresh(); };
+    window.addEventListener("gitintent:refresh-local-repository", refreshAfterAssistantAction);
+    return () => window.removeEventListener("gitintent:refresh-local-repository", refreshAfterAssistantAction);
+  }, [refresh]);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
     setRefreshError(null);
