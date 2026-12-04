@@ -10,7 +10,7 @@ alter table public.cloud_operation_plans
 
 alter table public.cloud_operation_plans
   add constraint cloud_operation_plans_operation_type_check
-    check (operation_type in ('commit-files','close-pull-request','create-issue','update-issue')),
+    check (operation_type in ('commit-files','close-pull-request','create-issue','update-issue','create-release-draft','publish-release')),
   add constraint cloud_operation_plans_files_check
     check (
       jsonb_typeof(files) = 'array'
