@@ -71,6 +71,7 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
     onNavigate={setSection}
     onOpenFile={(path)=>void openFile(path)}
     onSelectCommit={selectCommitByOrdinal}
+    onSwitchBranch={switchBranchByName}
     onActionComplete={load}
    />:null}
   </div>
