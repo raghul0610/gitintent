@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import type { InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
+import type { GitOperationPlan, InterpretedIntent, RepositoryStatus } from "@gitintent/shared-contracts";
 import { Badge, Button, Icon, Surface } from "../../components/ui";
-import { interpretRepositoryIntent, getAIProviderSettings, saveAIProviderSettings, clearAIProviderSettings } from "./local-agent-client";
+import { interpretRepositoryIntent, getAIProviderSettings, saveAIProviderSettings, clearAIProviderSettings, fetchRepositoryDiff, createRepositoryOperationPlan, executeRepositoryOperation, rejectRepositoryOperationPlan } from "./local-agent-client";
 
 type LocalDestination = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
-type Message = { id: string; role: "user" | "assistant"; text: string };
+type Message = { id: string; role: "user" | "assistant"; text: string; plan?: GitOperationPlan };
 
 const destinations: Record<string, LocalDestination> = {
   overview: "overview", changes: "changes", branches: "branches", history: "history",
@@ -92,12 +92,62 @@ export function LocalIntentAssistant({
     } finally { setSettingsBusy(false); }
   }
 
+  async function approvePlan(plan: GitOperationPlan) {
+    setBusy(true);
+    try {
+      const result = await executeRepositoryOperation(repository.path, token, plan.id, true);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.summary }]);
+      window.dispatchEvent(new Event("gitintent:refresh-local-repository"));
+    } catch (reason) {
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "The operation failed. No success was reported." }]);
+    } finally { setBusy(false); }
+  }
+
+  async function rejectPlan(plan: GitOperationPlan) {
+    setBusy(true);
+    try {
+      await rejectRepositoryOperationPlan(repository.path, token, plan.id);
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "Operation rejected. No repository changes were made." }]);
+    } catch (reason) {
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not reject the operation plan." }]);
+    } finally { setBusy(false); }
+  }
+
   async function send(text = input) {
     const request = text.trim();
     if (!request || busy) return;
     setInput("");
     setError(null);
     setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: request }]);
+    if (/\\b(stage|add)\\b.*\\b(all|everything|modified|changes|files)\\b/i.test(request)) {
+      setBusy(true);
+      try {
+        const plan = await createRepositoryOperationPlan(repository.path, token, { type: "stage-all" });
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: `I prepared a stage-all plan for ${repository.counts.unstaged + repository.counts.untracked} unstaged or untracked file(s). Review the plan and approve it here. Nothing has been staged yet.`, plan }]);
+      } catch (reason) {
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not prepare the staging plan." }]);
+      } finally { setBusy(false); }
+      return;
+    }
+    if (/\\b(unstaged|working tree|modified files|changes)\\b/i.test(request) && /\\b(show|list|inspect|open|what|which|any|have|there)\\b/i.test(request)) {
+      setBusy(true);
+      try {
+        const changed = repository.changes.filter(change => change.worktreeStatus !== " " && change.worktreeStatus !== "?");
+        const candidates = repository.changes.filter(change => change.worktreeStatus !== " " && change.worktreeStatus !== "");
+        const files = candidates.slice(0, 20);
+        const patches = await Promise.all(files.map(async change => {
+          if (change.kind === "untracked") return { path: change.path, patch: "Untracked file: Git has no diff until the file is staged." };
+          try { const diff = await fetchRepositoryDiff(repository.path, token, "working", change.path); return { path: change.path, patch: diff.patch || "No working-tree patch returned." }; }
+          catch (reason) { return { path: change.path, patch: reason instanceof Error ? reason.message : "Could not load this file diff." }; }
+        }));
+        const summary = files.length ? patches.map(item => `FILE: ${item.path}\\n${item.patch}`).join("\\n\\n") : "No unstaged file changes were found.";
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: `Working tree: ${repository.counts.staged} staged, ${repository.counts.unstaged} unstaged, ${repository.counts.untracked} untracked.\\n\\n${summary}${candidates.length > 20 ? "\\n\\nShowing the first 20 changed files." : ""}` }]);
+        onNavigate("changes");
+      } catch (reason) {
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? reason.message : "Could not inspect the working tree." }]);
+      } finally { setBusy(false); }
+      return;
+    }
     const countMatch = request.match(/\\b(?:how many|count|number of)\\b.*\\b(unstaged|staged|untracked|changed|modified)\\b|\\b(unstaged|staged|untracked|changed|modified)\\b.*\\b(?:how many|count|number)\\b/i);
     if (countMatch) {
       const category = (countMatch[1] ?? countMatch[2]).toLowerCase();
@@ -179,6 +229,7 @@ export function LocalIntentAssistant({
           <div key={message.id} className={message.role === "user" ? "ml-5 rounded-xl bg-accent/10 p-3" : "mr-2 rounded-xl border border-line bg-canvas p-3"}>
             <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{message.role === "user" ? "You" : "GitIntent"}</p>
             <p className="whitespace-pre-wrap text-xs leading-5 text-ink-secondary">{message.text}</p>
+            {message.plan ? <div className="mt-3 rounded-lg border border-line bg-surface p-3"><p className="text-xs font-semibold">{message.plan.summary}</p><p className="mt-1 text-[10px] text-ink-muted">Risk: {message.plan.risk} · Expires {new Date(message.plan.expiresAt).toLocaleTimeString()}</p>{message.plan.warnings.map(warning => <p key={warning} className="mt-1 text-[10px] text-warning">{warning}</p>)}<div className="mt-3 flex gap-2"><Button size="sm" disabled={busy} onClick={() => void approvePlan(message.plan!)}>Approve</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void rejectPlan(message.plan!)}>Reject</Button></div></div> : null}
           </div>
         ))}
         {busy ? <p className="text-xs text-ink-muted">Understanding your request…</p> : null}
