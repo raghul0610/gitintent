@@ -7,11 +7,6 @@ import { askSharedAssistant, deleteProviderCredential, getProviderCredentialStat
 type LocalDestination = "overview" | "changes" | "branches" | "history" | "stashes" | "remotes" | "tags" | "operations";
 type Message = { id: string; role: "user" | "assistant"; text: string; plan?: GitOperationPlan };
 
-const destinations: Record<string, LocalDestination> = {
-  overview: "overview", changes: "changes", branches: "branches", history: "history",
-  stashes: "stashes", remotes: "remotes", tags: "tags", operations: "operations"
-};
-
 export function LocalIntentAssistant({
   repository, token, userId, onNavigate
 }: {
