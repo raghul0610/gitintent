@@ -8,7 +8,7 @@ export interface CloudAssistantIntent {
   explanation: string;
   clarificationQuestion: string | null;
   relevantPaths: string[];
-  proposal: { summary: string; steps: string[]; executable: false; operationType?: "close-pull-request" | "commit-files"; planId?: string; pullRequestNumber?: number; pullRequestUrl?: string; fileChanges?: Array<{ path: string; original: string; content: string }> } | null;
+  proposal: { summary: string; steps: string[]; executable: false; operationType?: "close-pull-request" | "commit-files" | "create-issue" | "update-issue"; planId?: string; pullRequestNumber?: number; pullRequestUrl?: string; issueNumber?: number; fileChanges?: Array<{ path: string; original: string; content: string }> } | null;
   provider: string;
 }
 export interface CloudAssistantContext {
