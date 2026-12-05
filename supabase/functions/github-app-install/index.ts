@@ -128,8 +128,17 @@ async function workspaceRequest(action:string,a:any,uid:string,url:URL){
   return {releases:(result??[]).map((release:any)=>({id:Number(release.id),name:String(release.name??release.tag_name??"Untitled release"),tagName:String(release.tag_name??""),draft:Boolean(release.draft),prerelease:Boolean(release.prerelease),publishedAt:typeof release.published_at==="string"?release.published_at:null,url:String(release.html_url??""),body:String(release.body??"").slice(0,12000)}))};
  }
  if(action==="workspace-workflow-runs"){
-  const result=await gh(api+"/actions/runs?per_page=30",accessToken);
-  return {workflowRuns:(result.workflow_runs??[]).map((run:any)=>({id:Number(run.id),name:String(run.name??"Workflow"),displayTitle:String(run.display_title??run.name??"Workflow run"),status:String(run.status??"unknown"),conclusion:typeof run.conclusion==="string"?run.conclusion:null,branch:String(run.head_branch??""),event:String(run.event??""),createdAt:String(run.created_at??""),url:String(run.html_url??"")}))};
+  const all=url.searchParams.get("all")==="true";
+  const runs:any[]=[];
+  const maxPages=all?100:1;
+  for(let page=1;page<=maxPages;page++){
+   const result=await gh(api+"/actions/runs?per_page=100&page="+page,accessToken);
+   const batch=result.workflow_runs??[];
+   runs.push(...batch);
+   if(batch.length<100)break;
+  }
+  const workflowRuns=runs.map((run:any)=>({id:Number(run.id),name:String(run.name??"Workflow"),displayTitle:String(run.display_title??run.name??"Workflow run"),status:String(run.status??"unknown"),conclusion:typeof run.conclusion==="string"?run.conclusion:null,branch:String(run.head_branch??""),event:String(run.event??""),createdAt:String(run.created_at??""),url:String(run.html_url??"")}));
+  return {workflowRuns,historyComplete:all&&runs.length<10000,historyCount:runs.length};
  }
  if(action==="workspace-workflow-run-details"){
   const runId=Number(url.searchParams.get("run_id"));
