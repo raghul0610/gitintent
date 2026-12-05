@@ -35,7 +35,7 @@ export const getCloudPullRequests=(id:number)=>request<{pullRequests:CloudPullRe
 
 export const getCloudIssues=(id:number)=>request<{issues:CloudIssue[]}>("workspace-issues",id);
 export const getCloudReleases=(id:number)=>request<{releases:CloudRelease[]}>("workspace-releases",id);
-export const getCloudWorkflowRuns=(id:number)=>request<{workflowRuns:CloudWorkflowRun[]}>("workspace-workflow-runs",id);
+export const getCloudWorkflowRuns=(id:number,all=false)=>request<{workflowRuns:CloudWorkflowRun[];historyComplete?:boolean;historyCount?:number}>("workspace-workflow-runs",id,all?{all:"true"}:{});
 export interface CloudWorkflowJob { id:number; name:string; status:string; conclusion:string|null; startedAt:string|null; completedAt:string|null; steps:Array<{name:string;status:string;conclusion:string|null;number:number}> }
 export interface CloudWorkflowRunDetails { run:CloudWorkflowRun; jobs:CloudWorkflowJob[] }
 export const getCloudWorkflowRunDetails=(id:number,runId:number)=>request<CloudWorkflowRunDetails>("workspace-workflow-run-details",id,{run_id:String(runId)});
