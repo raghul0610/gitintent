@@ -175,6 +175,20 @@ export function CloudIntentAssistant({
         : [...availableRuns].filter(run => asksFailedWorkflow
           ? run.conclusion === "failure" || run.conclusion === "timed_out"
           : run.conclusion === "success").sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+      if (workflowIdMatch && !target) {
+        setBusy(true);
+        try {
+          const details = await onOpenWorkflowRun(Number(workflowIdMatch[1]));
+          if (details) {
+            const failedJobs = details.jobs.filter(job => job.conclusion === "failure");
+            const failedSteps = details.jobs.flatMap(job => job.steps.filter(step => step.conclusion === "failure").map(step => job.name + " → " + step.name));
+            setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "Opened " + details.run.displayTitle + " (run #" + details.run.id + "). Result: " + (details.run.conclusion ?? details.run.status) + ". Branch: " + details.run.branch + ". Started: " + details.run.createdAt + ". Jobs: " + details.jobs.length + ". Failed jobs: " + (failedJobs.map(job => job.name).join(", ") || "none") + ". Failed steps: " + (failedSteps.join("; ") || "none reported") + ". The run details are open in Actions." }]);
+          } else {
+            setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: "GitHub could not find or open workflow run #" + workflowIdMatch[1] + ". Check the run ID and GitHub App Actions read permission." }]);
+          }
+        } finally { setBusy(false); }
+        return;
+      }
       if (!target) {
         setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: workflowIdMatch
           ? "I couldn't find workflow run #" + workflowIdMatch[1] + " in the repository's recent Actions data."
