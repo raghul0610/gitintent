@@ -172,9 +172,11 @@ export function CloudIntentAssistant({
       setBusy(true);
       try {
         const opened = await onOpenWorkflowRun(target.id);
+        const failedJobs = opened?.jobs.filter(job => job.conclusion === "failure") ?? [];
+        const failedSteps = opened?.jobs.flatMap(job => job.steps.filter(step => step.conclusion === "failure").map(step => job.name + " → " + step.name)) ?? [];
         setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: opened
-          ? "Opened " + target.displayTitle + " (run #" + target.id + "). Result: " + (target.conclusion ?? target.status) + ". Branch: " + target.branch + ". Started: " + target.createdAt + ". I also loaded its jobs and steps in the Actions section."
-          : "I found " + target.displayTitle + " (run #" + target.id + "), but couldn't load its job details. Check the GitHub App Actions read permission and try again." }]);
+          ? "Opened " + target.displayTitle + " (run #" + target.id + "). Result: " + (target.conclusion ?? target.status) + ". Branch: " + target.branch + ". Started: " + target.createdAt + ". Jobs: " + opened.jobs.length + ". Failed jobs: " + (failedJobs.map(job => job.name).join(", ") || "none") + ". Failed steps: " + (failedSteps.join("; ") || "none reported") + ". The run details are open in Actions."
+          : "I found " + target.displayTitle + " (run #" + target.id + "), but could not load its job details. Check the GitHub App Actions read permission and try again." }]);
       } finally { setBusy(false); }
       return;
     }
