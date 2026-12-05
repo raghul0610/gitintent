@@ -161,7 +161,7 @@ export function CloudIntentAssistant({
     const asksFailedWorkflow = /\b(failed|failure|failing)\b/i.test(request);
     if (workflowIdMatch || ((asksLatestWorkflow || asksFirstWorkflow) && (asksPassedWorkflow || asksFailedWorkflow))) {
       let availableRuns = workflowRuns;
-      if (asksLatestWorkflow) {
+      if (asksLatestWorkflow || asksFirstWorkflow) {
         setBusy(true);
         try { availableRuns = await onRefreshWorkflowRuns(asksFirstWorkflow); }
         catch (reason) {
