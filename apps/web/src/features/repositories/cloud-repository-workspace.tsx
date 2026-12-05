@@ -48,8 +48,8 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
   }catch(reason){setError(reason instanceof Error?reason.message:"Could not inspect the branch comparison.");return false;}
   finally{setLoading(false);}
  }
- async function refreshWorkflowRuns():Promise<CloudWorkflowRun[]>{
-  const result=await getCloudWorkflowRuns(repository.github_repository_id);
+ async function refreshWorkflowRuns(all=false):Promise<CloudWorkflowRun[]>{
+  const result=await getCloudWorkflowRuns(repository.github_repository_id,all);
   setWorkflowRuns(result.workflowRuns);
   setAuxiliaryErrors(current=>({...current,actions:null}));
   return result.workflowRuns;
