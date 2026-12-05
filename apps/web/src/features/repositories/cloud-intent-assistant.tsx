@@ -2,18 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, Button, Icon } from "../../components/ui";
 import { askCloudAssistant, deleteProviderCredential, getProviderCredentialStatus, saveProviderCredential, type CloudAssistantContext, type CloudAssistantIntent, type ProviderCredentialStatus } from "./cloud-assistant";
 import { approveCloudOperation, rejectCloudOperation } from "./cloud-operations";
+import type { CloudWorkflowRun } from "./github-cloud-workspace";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
 export function CloudIntentAssistant({
-  repositoryId, repositoryName, branch, userId, onNavigate, onOpenFile, onSelectCommit, onSwitchBranch, onActionComplete
+  repositoryId, repositoryName, branch, userId, workflowRuns, onNavigate, onOpenFile, onOpenChangedFile, onOpenWorkflowRun, onSelectCommit, onSwitchBranch, onActionComplete
 }: {
   repositoryId: number;
   userId: string;
+  workflowRuns: CloudWorkflowRun[];
   repositoryName: string;
   branch: string;
   onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "issues" | "releases" | "actions" | "operations") => void;
   onOpenFile: (path: string) => void;
+  onOpenChangedFile: (path: string) => Promise<boolean>;
+  onOpenWorkflowRun: (runId: number) => Promise<boolean>;
   onSelectCommit: (oneBasedIndex: number) => Promise<boolean>;
   onSwitchBranch: (branchName: string) => boolean;
   onActionComplete: () => Promise<void>;
@@ -147,6 +151,42 @@ export function CloudIntentAssistant({
     }
     if (pendingPlanId && /^(?:(?:no|nope)[, ]*)?(?:i\s+)?(?:decline|reject|cancel)(?:\s+(?:it|this|the plan|the operation))?[.!\s]*$/i.test(request)) {
       await rejectAssistantOperation(pendingPlanId);
+      return;
+    }
+    const workflowIdMatch = request.match(/\b(?:open|show|inspect|view|navigate to)\s+(?:the\s+)?(?:github\s+)?(?:actions?\s+)?(?:workflow\s+)?(?:run|action)\s*#?(\d+)\b/i);
+    const asksLatestWorkflow = /\b(last|latest|most recent)\b/i.test(request) && /\b(actions?|workflows?|runs?)\b/i.test(request);
+    const asksPassedWorkflow = /\b(passed|pass|successful|success)\b/i.test(request);
+    const asksFailedWorkflow = /\b(failed|failure|failing)\b/i.test(request);
+    if (workflowIdMatch || (asksLatestWorkflow && (asksPassedWorkflow || asksFailedWorkflow))) {
+      const target = workflowIdMatch
+        ? workflowRuns.find(run => run.id === Number(workflowIdMatch[1]))
+        : [...workflowRuns].filter(run => asksFailedWorkflow
+          ? run.conclusion === "failure" || run.conclusion === "timed_out"
+          : run.conclusion === "success").sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+      if (!target) {
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: workflowIdMatch
+          ? "I couldn't find workflow run #" + workflowIdMatch[1] + " in the repository's recent Actions data."
+          : "I couldn't find a recent " + (asksFailedWorkflow ? "failed" : "passed") + " workflow run in the loaded Actions history. Refresh the workspace or check GitHub Actions permissions." }]);
+        return;
+      }
+      setBusy(true);
+      try {
+        const opened = await onOpenWorkflowRun(target.id);
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: opened
+          ? "Opened " + target.displayTitle + " (run #" + target.id + "). Result: " + (target.conclusion ?? target.status) + ". Branch: " + target.branch + ". Started: " + target.createdAt + ". I also loaded its jobs and steps in the Actions section."
+          : "I found " + target.displayTitle + " (run #" + target.id + "), but couldn't load its job details. Check the GitHub App Actions read permission and try again." }]);
+      } finally { setBusy(false); }
+      return;
+    }
+    const changedFileMatch = request.match(/\b(?:open|show|inspect|view|go to)\s+(?:the\s+)?(?:changed\s+)?file\s+["']?([^"'\s]+)["']?/i);
+    if (changedFileMatch) {
+      setBusy(true);
+      try {
+        const opened = await onOpenChangedFile(changedFileMatch[1]);
+        setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: opened
+          ? "Opened " + changedFileMatch[1] + " in Changes, comparing " + branch + " against the default branch."
+          : "I couldn't find " + changedFileMatch[1] + " in the current branch's comparison against the default branch. No file was opened." }]);
+      } finally { setBusy(false); }
       return;
     }
     const branchMatch = request.match(/\b(?:switch|change|checkout|browse|open)\s+(?:the\s+)?(?:browsing\s+)?branch\s+(?:to\s+)?["'“]?([a-zA-Z0-9._/-]+)["'”]?\s*$/i);
