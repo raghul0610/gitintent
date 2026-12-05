@@ -48,6 +48,12 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
   }catch(reason){setError(reason instanceof Error?reason.message:"Could not inspect the branch comparison.");return false;}
   finally{setLoading(false);}
  }
+ async function refreshWorkflowRuns():Promise<CloudWorkflowRun[]>{
+  const result=await getCloudWorkflowRuns(repository.github_repository_id);
+  setWorkflowRuns(result.workflowRuns);
+  setAuxiliaryErrors(current=>({...current,actions:null}));
+  return result.workflowRuns;
+ }
  async function openWorkflowRun(runId:number):Promise<CloudWorkflowRunDetails|null>{
   setSection("actions");setSelectedWorkflowRunId(runId);setWorkflowRunDetails(null);setWorkflowDetailsError(null);setWorkflowDetailsLoading(true);
   try{const details=await getCloudWorkflowRunDetails(repository.github_repository_id,runId);setWorkflowRunDetails(details);return details;}
@@ -103,6 +109,7 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
     onOpenFile={(path)=>void openFile(path)}
     onOpenChangedFile={openChangedFile}
     onOpenWorkflowRun={openWorkflowRun}
+    onRefreshWorkflowRuns={refreshWorkflowRuns}
     onSelectCommit={selectCommitByOrdinal}
     onSwitchBranch={switchBranchByName}
     onActionComplete={load}
