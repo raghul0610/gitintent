@@ -7,7 +7,7 @@ import type { CloudWorkflowRun } from "./github-cloud-workspace";
 type Message = { id: string; role: "user" | "assistant"; text: string; intent?: CloudAssistantIntent; context?: CloudAssistantContext };
 
 export function CloudIntentAssistant({
-  repositoryId, repositoryName, branch, userId, workflowRuns, onNavigate, onOpenFile, onOpenChangedFile, onOpenWorkflowRun, onSelectCommit, onSwitchBranch, onActionComplete
+  repositoryId, repositoryName, branch, userId, workflowRuns, onNavigate, onOpenFile, onOpenChangedFile, onOpenWorkflowRun, onRefreshWorkflowRuns, onSelectCommit, onSwitchBranch, onActionComplete
 }: {
   repositoryId: number;
   userId: string;
@@ -18,6 +18,7 @@ export function CloudIntentAssistant({
   onOpenFile: (path: string) => void;
   onOpenChangedFile: (path: string) => Promise<boolean>;
   onOpenWorkflowRun: (runId: number) => Promise<import("./github-cloud-workspace").CloudWorkflowRunDetails | null>;
+  onRefreshWorkflowRuns: () => Promise<CloudWorkflowRun[]>;
   onSelectCommit: (oneBasedIndex: number) => Promise<boolean>;
   onSwitchBranch: (branchName: string) => boolean;
   onActionComplete: () => Promise<void>;
@@ -158,9 +159,20 @@ export function CloudIntentAssistant({
     const asksPassedWorkflow = /\b(passed|pass|successful|success)\b/i.test(request);
     const asksFailedWorkflow = /\b(failed|failure|failing)\b/i.test(request);
     if (workflowIdMatch || (asksLatestWorkflow && (asksPassedWorkflow || asksFailedWorkflow))) {
+      let availableRuns = workflowRuns;
+      if (asksLatestWorkflow) {
+        setBusy(true);
+        try { availableRuns = await onRefreshWorkflowRuns(); }
+        catch (reason) {
+          setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? "I could not refresh GitHub Actions: " + reason.message : "I could not refresh GitHub Actions. Try again." }]);
+          setBusy(false);
+          return;
+        }
+        setBusy(false);
+      }
       const target = workflowIdMatch
-        ? workflowRuns.find(run => run.id === Number(workflowIdMatch[1]))
-        : [...workflowRuns].filter(run => asksFailedWorkflow
+        ? availableRuns.find(run => run.id === Number(workflowIdMatch[1]))
+        : [...availableRuns].filter(run => asksFailedWorkflow
           ? run.conclusion === "failure" || run.conclusion === "timed_out"
           : run.conclusion === "success").sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
       if (!target) {
