@@ -6,7 +6,7 @@ import {askCloudAssistant} from "./cloud-assistant";
 vi.mock("./cloud-assistant",async(importOriginal)=>({...(await importOriginal<typeof import("./cloud-assistant")>()),askCloudAssistant:vi.fn(),getProviderCredentialStatus:vi.fn().mockResolvedValue({credential:null,encryptionConfigured:false})}));
 const context={repository:"owner/project",branch:"main",defaultBranch:"main",fileCount:24,recentCommits:[{message:"Add login flow",author:"Developer",authoredAt:"2026-12-01T10:00:00Z",sha:"abc123"}]};
 const base={confidence:.9,explanation:"I found the relevant repository area.",clarificationQuestion:null,relevantPaths:[],proposal:null,provider:"rules" as const};
-function setup(){const onNavigate=vi.fn(),onOpenFile=vi.fn(),onSelectCommit=vi.fn().mockReturnValue(true);render(<CloudIntentAssistant repositoryId={123} userId="test-user" repositoryName="owner/project" branch="main" onNavigate={onNavigate} onOpenFile={onOpenFile} onSelectCommit={onSelectCommit} onSwitchBranch={vi.fn().mockReturnValue(true)} onActionComplete={vi.fn().mockResolvedValue(undefined)}/>);return {onNavigate,onOpenFile,onSelectCommit};}
+function setup(){const onNavigate=vi.fn(),onOpenFile=vi.fn(),onSelectCommit=vi.fn().mockReturnValue(true),onOpenChangedFile=vi.fn().mockResolvedValue(true),onOpenWorkflowRun=vi.fn().mockResolvedValue({run:{id:77,name:"CI",displayTitle:"CI",status:"completed",conclusion:"failure",branch:"main",event:"push",createdAt:"2026-12-05T08:00:00Z",url:"https://github.com/owner/project/actions/runs/77"},jobs:[{id:1,name:"verify",status:"completed",conclusion:"failure",startedAt:null,completedAt:null,steps:[{name:"Typecheck",status:"completed",conclusion:"failure",number:1}]}]});render(<CloudIntentAssistant repositoryId={123} userId="test-user" repositoryName="owner/project" branch="main" workflowRuns={[]} onNavigate={onNavigate} onOpenFile={onOpenFile} onOpenChangedFile={onOpenChangedFile} onOpenWorkflowRun={onOpenWorkflowRun} onSelectCommit={onSelectCommit} onSwitchBranch={vi.fn().mockReturnValue(true)} onActionComplete={vi.fn().mockResolvedValue(undefined)}/>);return {onNavigate,onOpenFile,onSelectCommit,onOpenChangedFile,onOpenWorkflowRun};}
 afterEach(cleanup);
 describe("CloudIntentAssistant",()=>{
  it("routes a repository question to the matching workspace",async()=>{
@@ -37,4 +37,18 @@ describe("CloudIntentAssistant",()=>{
   expect(await screen.findByText("Do you mean branches or pull requests?")).toBeInTheDocument();
   expect(onNavigate).not.toHaveBeenCalled();
  });
+ it("opens an explicitly requested workflow run and reports failed steps",async()=>{
+  const {onOpenWorkflowRun}=setup();
+  fireEvent.change(screen.getByLabelText("Ask about this repository"),{target:{value:"open action run #77"}});
+  fireEvent.click(screen.getByRole("button",{name:"Send message"}));
+  await waitFor(()=>expect(onOpenWorkflowRun).toHaveBeenCalledWith(77));
+  expect(await screen.findByText(/Failed steps: verify → Typecheck/)).toBeInTheDocument();
+ });
+ it("opens a changed file in the Changes section",async()=>{
+  const {onOpenChangedFile}=setup();
+  fireEvent.change(screen.getByLabelText("Ask about this repository"),{target:{value:"open changed file src/auth.ts"}});
+  fireEvent.click(screen.getByRole("button",{name:"Send message"}));
+  await waitFor(()=>expect(onOpenChangedFile).toHaveBeenCalledWith("src/auth.ts"));
+ });
+
 });
