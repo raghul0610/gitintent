@@ -48,10 +48,10 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
   }catch(reason){setError(reason instanceof Error?reason.message:"Could not inspect the branch comparison.");return false;}
   finally{setLoading(false);}
  }
- async function openWorkflowRun(runId:number):Promise<boolean>{
+ async function openWorkflowRun(runId:number):Promise<CloudWorkflowRunDetails|null>{
   setSection("actions");setSelectedWorkflowRunId(runId);setWorkflowRunDetails(null);setWorkflowDetailsError(null);setWorkflowDetailsLoading(true);
-  try{const details=await getCloudWorkflowRunDetails(repository.github_repository_id,runId);setWorkflowRunDetails(details);return true;}
-  catch(reason){setWorkflowDetailsError(reason instanceof Error?reason.message:"Could not load workflow run details.");return false;}
+  try{const details=await getCloudWorkflowRunDetails(repository.github_repository_id,runId);setWorkflowRunDetails(details);return details;}
+  catch(reason){setWorkflowDetailsError(reason instanceof Error?reason.message:"Could not load workflow run details.");return null;}
   finally{setWorkflowDetailsLoading(false);}
  }
  useEffect(()=>{workspaceContentRef.current?.scrollTo({top:0,behavior:"smooth"})},[section]);
