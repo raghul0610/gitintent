@@ -131,6 +131,23 @@ async function workspaceRequest(action:string,a:any,uid:string,url:URL){
   const result=await gh(api+"/actions/runs?per_page=30",accessToken);
   return {workflowRuns:(result.workflow_runs??[]).map((run:any)=>({id:Number(run.id),name:String(run.name??"Workflow"),displayTitle:String(run.display_title??run.name??"Workflow run"),status:String(run.status??"unknown"),conclusion:typeof run.conclusion==="string"?run.conclusion:null,branch:String(run.head_branch??""),event:String(run.event??""),createdAt:String(run.created_at??""),url:String(run.html_url??"")}))};
  }
+ if(action==="workspace-workflow-run-details"){
+  const runId=Number(url.searchParams.get("run_id"));
+  if(!Number.isSafeInteger(runId)||runId<=0)throw Error("A valid workflow run ID is required.");
+  const [run,jobsResult]=await Promise.all([
+   gh(api+"/actions/runs/"+runId,accessToken),
+   gh(api+"/actions/runs/"+runId+"/jobs?per_page=100",accessToken)
+  ]);
+  if(Number(run.id)!==runId)throw Error("GitHub returned a different workflow run.");
+  return {
+   run:{id:runId,name:String(run.name??"Workflow"),displayTitle:String(run.display_title??run.name??"Workflow run"),status:String(run.status??"unknown"),conclusion:typeof run.conclusion==="string"?run.conclusion:null,branch:String(run.head_branch??""),event:String(run.event??""),createdAt:String(run.created_at??""),url:String(run.html_url??"")},
+   jobs:(jobsResult.jobs??[]).slice(0,100).map((job:any)=>({
+    id:Number(job.id),name:String(job.name??"Job"),status:String(job.status??"unknown"),conclusion:typeof job.conclusion==="string"?job.conclusion:null,
+    startedAt:typeof job.started_at==="string"?job.started_at:null,completedAt:typeof job.completed_at==="string"?job.completed_at:null,
+    steps:(job.steps??[]).slice(0,100).map((step:any)=>({name:String(step.name??"Step"),status:String(step.status??"unknown"),conclusion:typeof step.conclusion==="string"?step.conclusion:null,number:Number(step.number??0)}))
+   }))
+  };
+ }
  if(action==="workspace-rerun-failed-jobs"){
   const runId=Number(url.searchParams.get("run_id"));
   if(!Number.isSafeInteger(runId)||runId<=0)throw Error("A valid workflow run ID is required.");
