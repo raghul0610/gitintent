@@ -17,7 +17,7 @@ export function CloudIntentAssistant({
   onNavigate: (section: "overview" | "files" | "branches" | "history" | "changes" | "pull-requests" | "issues" | "releases" | "actions" | "operations") => void;
   onOpenFile: (path: string) => void;
   onOpenChangedFile: (path: string) => Promise<boolean>;
-  onOpenWorkflowRun: (runId: number) => Promise<boolean>;
+  onOpenWorkflowRun: (runId: number) => Promise<import("./github-cloud-workspace").CloudWorkflowRunDetails | null>;
   onSelectCommit: (oneBasedIndex: number) => Promise<boolean>;
   onSwitchBranch: (branchName: string) => boolean;
   onActionComplete: () => Promise<void>;
@@ -153,7 +153,7 @@ export function CloudIntentAssistant({
       await rejectAssistantOperation(pendingPlanId);
       return;
     }
-    const workflowIdMatch = request.match(/\b(?:open|show|inspect|view|navigate to)\s+(?:the\s+)?(?:github\s+)?(?:actions?\s+)?(?:workflow\s+)?(?:run|action)\s*#?(\d+)\b/i);
+    const workflowIdMatch = request.match(/\b(?:open|show|inspect|view|navigate to)\s+(?:the\s+)?(?:github\s+)?(?:(?:actions?|workflow)\s+)*(?:run|action)\s*#?(\d+)\b/i);
     const asksLatestWorkflow = /\b(last|latest|most recent)\b/i.test(request) && /\b(actions?|workflows?|runs?)\b/i.test(request);
     const asksPassedWorkflow = /\b(passed|pass|successful|success)\b/i.test(request);
     const asksFailedWorkflow = /\b(failed|failure|failing)\b/i.test(request);
@@ -189,7 +189,7 @@ export function CloudIntentAssistant({
       } finally { setBusy(false); }
       return;
     }
-    const branchMatch = request.match(/\b(?:switch|change|checkout|browse|open)\s+(?:the\s+)?(?:browsing\s+)?branch\s+(?:to\s+)?["'“]?([a-zA-Z0-9._/-]+)["'”]?\s*$/i);
+    const branchMatch = request.match(/\b(?:switch|change|checkout|browse|open|go to)\s+(?:(?:the\s+)?(?:current\s+)?branch(?:\s+to)?|to)(?:\s+branch)?\s+["'“]?([a-zA-Z0-9._/-]+)["'”]?(?:\s+branch)?\s*$/i);
     if (branchMatch) {
       const switched = onSwitchBranch(branchMatch[1]);
       setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: switched ? `Browsing branch changed to ${branchMatch[1]} and repository data is reloading.` : `I couldn't find an exact branch named "${branchMatch[1]}". No branch was changed.` }]);
