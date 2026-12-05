@@ -54,15 +54,15 @@ export function CloudRepositoryWorkspace({repository,onSwitchRepository,userId}:
   catch(reason){setWorkflowDetailsError(reason instanceof Error?reason.message:"Could not load workflow run details.");return null;}
   finally{setWorkflowDetailsLoading(false);}
  }
- useEffect(()=>{workspaceContentRef.current?.scrollTo({top:0,behavior:"smooth"})},[section]);
+ useEffect(()=>{const element=workspaceContentRef.current;if(element){if(typeof element.scrollTo==="function")element.scrollTo({top:0,behavior:"smooth"});else element.scrollTop=0;}},[section]);
  useEffect(()=>{
   if(section!=="changes"||!selectedChangedFile)return;
   const target=document.getElementById("changed-file-"+selectedChangedFile);
-  if(target){(target as HTMLDetailsElement).open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}
+  if(target){(target as HTMLDetailsElement).open=true;if(typeof target.scrollIntoView==="function")target.scrollIntoView({behavior:"smooth",block:"center"});}
  },[section,comparison,selectedChangedFile]);
  useEffect(()=>{
   if(section!=="actions"||!selectedWorkflowRunId)return;
-  document.getElementById("workflow-run-"+selectedWorkflowRunId)?.scrollIntoView({behavior:"smooth",block:"center"});
+  const target=document.getElementById("workflow-run-"+selectedWorkflowRunId);if(target&&typeof target.scrollIntoView==="function")target.scrollIntoView({behavior:"smooth",block:"center"});
  },[section,selectedWorkflowRunId,workflowRunDetails]);
  function switchBranchByName(name:string){const match=branches.find(item=>item.name.toLowerCase()===name.trim().toLowerCase());if(!match)return false;setRef(match.name);setSection("overview");setCommit(null);setFile(null);return true;}
  async function confirmFailedWorkflowRerun(runId:number){if(rerunBusyId!==null)return;setRerunBusyId(runId);setRerunError(null);try{const result=await rerunFailedWorkflowJobs(repository.github_repository_id,runId);setWorkflowRuns(current=>current.map(run=>run.id===runId?result.workflowRun:run));setRerunCandidate(null);}catch(reason){setRerunError(reason instanceof Error?reason.message:"Could not request the failed-job rerun.");}finally{setRerunBusyId(null);}}
