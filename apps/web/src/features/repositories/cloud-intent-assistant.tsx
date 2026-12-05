@@ -18,7 +18,7 @@ export function CloudIntentAssistant({
   onOpenFile: (path: string) => void;
   onOpenChangedFile: (path: string) => Promise<boolean>;
   onOpenWorkflowRun: (runId: number) => Promise<import("./github-cloud-workspace").CloudWorkflowRunDetails | null>;
-  onRefreshWorkflowRuns: () => Promise<CloudWorkflowRun[]>;
+  onRefreshWorkflowRuns: (all?: boolean) => Promise<CloudWorkflowRun[]>;
   onSelectCommit: (oneBasedIndex: number) => Promise<boolean>;
   onSwitchBranch: (branchName: string) => boolean;
   onActionComplete: () => Promise<void>;
@@ -155,14 +155,15 @@ export function CloudIntentAssistant({
       return;
     }
     const workflowIdMatch = request.match(/\b(?:open|show|inspect|view|navigate to)\s+(?:the\s+)?(?:github\s+)?(?:(?:actions?|workflow)\s+)*(?:run|action)\s*#?(\d+)\b/i);
+    const asksFirstWorkflow = /first|earliest|oldest|initial/i.test(request) && /actions?|workflows?|runs?|checks?/i.test(request);
     const asksLatestWorkflow = /\b(last|latest|most recent)\b/i.test(request) && /\b(actions?|workflows?|runs?)\b/i.test(request);
     const asksPassedWorkflow = /\b(passed|pass|successful|success)\b/i.test(request);
     const asksFailedWorkflow = /\b(failed|failure|failing)\b/i.test(request);
-    if (workflowIdMatch || (asksLatestWorkflow && (asksPassedWorkflow || asksFailedWorkflow))) {
+    if (workflowIdMatch || ((asksLatestWorkflow || asksFirstWorkflow) && (asksPassedWorkflow || asksFailedWorkflow))) {
       let availableRuns = workflowRuns;
       if (asksLatestWorkflow) {
         setBusy(true);
-        try { availableRuns = await onRefreshWorkflowRuns(); }
+        try { availableRuns = await onRefreshWorkflowRuns(asksFirstWorkflow); }
         catch (reason) {
           setMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", text: reason instanceof Error ? "I could not refresh GitHub Actions: " + reason.message : "I could not refresh GitHub Actions. Try again." }]);
           setBusy(false);
@@ -174,7 +175,7 @@ export function CloudIntentAssistant({
         ? availableRuns.find(run => run.id === Number(workflowIdMatch[1]))
         : [...availableRuns].filter(run => asksFailedWorkflow
           ? run.conclusion === "failure" || run.conclusion === "timed_out"
-          : run.conclusion === "success").sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+          : run.conclusion === "success").sort((a, b) => (asksFirstWorkflow ? Date.parse(a.createdAt) - Date.parse(b.createdAt) : Date.parse(b.createdAt) - Date.parse(a.createdAt)))[0];
       if (workflowIdMatch && !target) {
         setBusy(true);
         try {
